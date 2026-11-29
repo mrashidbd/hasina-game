@@ -32,10 +32,7 @@ you notice but don't fix. The longer feature wishlist is in README.md → "Roadm
 - [ ] Test sharing on real phones: Android Chrome, iOS Safari, Facebook/Messenger in-app browsers.
 - [ ] After deploy, run the Facebook Sharing Debugger on the live URL (and a `?c=` URL) to refresh
       the cached preview.
-- [ ] User to review the Bangla headlines, ranks and challenge text in `js/i18n.js`.
 - [ ] Rank thresholds (`CONFIG.share`) are guesses; tune after play-testing.
-- [ ] The UI (not the cards) still relies on the device's Bangla font; old Windows/Android may
-      render it poorly. Consider using "KTO Bangla" for UI headings too.
 
 ## Art v3 / sprite animation (2026-11-18)
 - [x] Masters for all 17 + clips for Hasina and the 5 seniors + tier-3 P1 sheets (generated in Flow, 2026-11-18).
@@ -69,3 +66,9 @@ you notice but don't fix. The longer feature wishlist is in README.md → "Roadm
 - [ ] Hero cards and the how-to roster show the whole tiny body in a small circle; a
       head-and-shoulders crop would read better there.
 - [ ] Optional extra poses (`kicked`, hero `kick`) could be generated later for even more life.
+
+## Name, logo, sound (2026-11-28)
+- [x] Game name "No Entry!" applied (2026-11-28).
+- [x] Logo C chosen and in the game (menu, share cards, app icons, link preview): `tools/build-logo.mjs`.
+- [ ] App icon PNGs are heavy (512 px = 340 KB, no pngquant on this machine); shrink them some day.
+- [ ] User picks a sound option in `docs/PLAN-sound.md`.

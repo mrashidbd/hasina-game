@@ -27,6 +27,7 @@ export const CONFIG = {
     holeCloseTime: 0.35, // s, the spawn hole shrinks shut after the enemy is out
     holeMinPx: 34, // px, minimum spawn-hole width
     holeSizeMul: 2.4, // multiplier, spawn-hole width = character radius (px) × this
+    maxSameType: 2, // count, at most this many of the same character on the map at once (Hasina excluded)
     packSpread: 0.12, // map units, pack members spawn this far from the leader
     packTargetJitter: 0.1, // map units, pack target jitter around the leader target
     summonSpread: 0.15, // map units, summons appear this far from the summoner
@@ -152,6 +153,10 @@ export const CONFIG = {
     autoReelTime: 0.45, reelStart: 0.35, reelPerTap: 0.2, pullBase: 0.1,
     strengthExp: 0.35, mainPullMul: 1.0, // Hasina needs ~3.3 taps/s just to hold her
     breakDashTime: 0.6, breakDashMul: 3,
+    idleBreakAfter: 0.8,   // s without a tap before the rope starts to give way
+    idleBreakMul: 3,       // × pull-back speed once the player stopped tapping
+    snapPenaltyMul: 1,     // × the crook's points, lost when the rope snaps
+    snapPenaltyMain: 200,  // points lost when Hasina breaks the rope
     yankTime: 0.7,         // s, flight into the jail
     yankArcPx: 90,         // px, height of the flight arc
     // lurkers (outside Bangladesh, on Indian land, on screen)

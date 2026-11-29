@@ -1,11 +1,13 @@
-# Agent guide — Keep Them Out! (`hasina-game`)
+# Agent guide — No Entry! (`hasina-game`, formerly "Keep Them Out!")
 
 Start here if you are an AI agent (or a new developer) picking up this project.
 Read this file fully, then `docs/ARCHITECTURE.md` before changing engine code.
 
 ## What this is
-A satirical, bilingual (English / Bangla) **tap-defense browser game**, shipped as a
-static PWA. A simplified map of Bangladesh is in the centre of the screen; intruders
+A satirical, **English-only** (Bangla was removed 2026-11-28) browser game, shipped as a
+static PWA. Two modes: **Catch 'Em** (primary; internal id `lasso`, formerly "Rope 'Em!") and
+**Kick 'Em** (the original tap-defense; internal id `classic`, formerly "Keep Them Out"). The
+game is named **No Entry!** (logo: `icons/logo.webp`). A simplified map of Bangladesh is in the centre of the screen; intruders
 spawn on the India side of the border and walk toward Dhaka. The player taps them
 before they cross. The tier-1 character (Hasina) getting in ends the game; tier 2/3
 characters getting in cost points.
@@ -34,7 +36,7 @@ for f in js/*.js sw.js; do node --check "$f"; done
 In the browser console, `window.__game` is the live `Game` instance (e.g.
 `__game.shield = 3`, `__game.wave = 11; __game.nextWave()`,
 `__game.spawn('hasina')`, `__game.wave = 4; __game.waveCleared()` → upgrade screen).
-`__game` is the game of the active mode; in Rope 'Em! mode try `__game.locked = 12`
+`__game` is the game of the active mode; in Catch 'Em mode try `__game.locked = 12`
 (Hasina gets scheduled), `__game.startSneak()`, `__game.lives = 1`, `__game.mainT = 29`.
 If the Chrome extension isn't available, a headless Chromium from the Playwright cache
 (`~/.cache/ms-playwright/chromium_headless_shell-*`) driven over CDP with Node's built-in
@@ -50,7 +52,7 @@ Application → "Update on reload", otherwise you may see the cached old version
 | `css/style.css` | Styling, responsive, safe-area insets |
 | `js/main.js` | UI glue: screen switching, HUD updates, high score (`localStorage`), game-over/share buttons, `?c=`/`?play=` links (`#quick` screen), keyboard, PWA install, SW registration, renders how-to tables from data |
 | `js/game.js` | `Game` class (classic mode): waves, spawning, movement, input, scoring, power-ups, rendering, main loop |
-| `js/lasso.js` | `LassoGame extends Game`: the "Rope 'Em!" mode (lurkers outside BD, hero orbit + chase, rope, jail, sneak-ins, Hasina = win). Tunables `CONFIG.lasso`; design `docs/PLAN-lasso.md` |
+| `js/lasso.js` | `LassoGame extends Game`: the "Catch 'Em" mode (lurkers outside BD, hero orbit + chase, rope, jail, sneak-ins, Hasina = win). Tunables `CONFIG.lasso`; design `docs/PLAN-lasso.md` |
 | `js/config.js` | **`CONFIG`: every global tunable** (layout, spawn, waves, scoring, input, combat, power-ups, kick, sprites, audio, fun, lasso) with units |
 | `js/data/enemies.js` | **Roster + per-character balance**: `TIERS`, `CHARACTERS` (stats, behaviours, `sprites`, `sound`), `POWERUPS`, `MAIN_ID`, `isMainWave` |
 | `js/data/heroes.js` | `HEROES`: the 4 self characters (sprites/sound; gameplay use comes in plan phase D) |
@@ -64,19 +66,20 @@ Application → "Update on reload", otherwise you may see the cached old version
 | `tools/cdp.mjs` | Headless-Chromium driver for smoke tests/screenshots: `SHOTS=<dir> node tools/cdp.mjs <script.mjs>` (`CHROME_BIN=` for full Chrome) |
 | `js/share.js` | Share loop: `drawCard` (share cards + link preview), `rankOf`, `headline`, `shareResult`, challenge / WhatsApp / Facebook URLs. Tunables `CONFIG.share` |
 | `tools/build-frames.mjs` | Art v3: Flow clips/sheets in `art-src/enemies/<id>/` (green) and `art-src/heroes/<id>/` (magenta) → `assets/<kind>/<id>/<anim>-strip.webp` animation strips + 384 px PNG stills. `URL=about:blank node tools/cdp.mjs tools/build-frames.mjs` (env `ONLY=ids`), then `node tools/build-assets.mjs` |
+| `tools/build-logo.mjs` | Logo + app icons from `art-src/logo/logo_c.jpg` (magenta keyed) → `icons/logo.webp`, `icons/icon-*.png`, `apple-touch-icon.png`: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs` |
 | `tools/og-image.mjs` | Renders `icons/og-image.jpg` (link preview) with `drawCard`: `node tools/cdp.mjs tools/og-image.mjs` |
 | `js/perks.js` | `BASE_MODS`: per-run modifiers copied to `game.mods` (the upgrade screen was removed 2026-11-12) |
 | `js/map.js` | Projection, projected map shapes (`BD`, `INDIA_EDGES`, neighbours, islands), labels, geometry helpers. Built from `js/data/map-bd.js` |
 | `js/data/map-bd.js` | **Generated** map data (Natural Earth 10m). Don't edit; run `tools/build-map.mjs` |
 | `tools/build-map.mjs` | Node script: Natural Earth GeoJSON → `js/data/map-bd.js` (+ optional preview SVG). See `tools/README.md` |
-| `js/i18n.js` | `en` / `bn` strings, `t(key, vars)`, `fmt(n)` (Bangla digits), language detection |
+| `js/i18n.js` | All UI strings (`en` only), `t(key, vars)`, `fmt(n)` |
 | `js/audio.js` | `sfx.*` sound effects, mute state |
 | `sw.js` | Service worker; `VERSION` + `ASSETS` list |
 
 ## Conventions & rules (follow these)
 1. **Keep it build-free.** Don't introduce bundlers, frameworks or npm deps unless the
    user explicitly asks. All paths stay relative (site runs under `/hasina-game/`).
-2. **Every user-visible string goes in `js/i18n.js` in BOTH `en` and `bn`.** Use
+2. **Every user-visible string goes in `js/i18n.js`** (English only; one `en` table). Use
    `t('key')` in JS or `data-i18n="key"` in HTML. Numbers shown to players go through
    `fmt()` (or pass numbers as `t()` vars, which are auto-formatted).
 3. **Balance lives in data, not code.** Character stats → `js/data/enemies.js`. Global
@@ -125,7 +128,7 @@ sends larger corrections back to the tools.
   deps), and "done when" checks. Keep briefs in the session scratchpad, not the repo.
 - Current roadmap: **`docs/PLAN-v3.md`** (share loop, topical satire, daily challenge, live
   events; proposed 2026-11-17). Older: `docs/PLAN-v2.md` (done except phase F, folded into v3) and
-  `docs/PLAN-lasso.md` (Rope 'Em!, live). Art/sound prompts for the user: `docs/prompts/`.
+  `docs/PLAN-lasso.md` (Catch 'Em, live). Sound: `docs/PLAN-sound.md` (proposed). Art/sound prompts for the user: `docs/prompts/`.
 
 ## Documentation upkeep (mandatory)
 These docs exist so the next agent can pick up context fast. When you change the
@@ -140,7 +143,7 @@ project, update the docs **in the same change**:
 ## Repo / git state
 - Remote: `https://github.com/mrashidbd/hasina-game.git`
 - Branches: `main` (live; pushes deploy via the Pages workflow), `v2` (v2 work branch,
-  merged into `main` 2026-11-09), `lasso` (Rope 'Em! mode + simplification + 3D art; merged into `main` and live
+  merged into `main` 2026-11-09), `lasso` (Catch 'Em mode + simplification + 3D art; merged into `main` and live
   since 2026-11-12) and `claude/modest-bohr-vzpqz0` (original branch, stale).
   The GitHub *default* branch is still `claude/modest-bohr-vzpqz0`.
 - **Live site: https://mrashidbd.github.io/hasina-game/** — every push to `main` deploys

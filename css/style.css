@@ -12,7 +12,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: #2b2633; color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", "Bangla Sangam MN", "Hind Siliguri", sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   user-select: none; -webkit-user-select: none; overscroll-behavior: none;
 }
 canvas#game { position: fixed; inset: 0; display: block; touch-action: none; }
@@ -69,6 +69,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 .panel.scroll { overflow-y: auto; text-align: left; }
 .logo { font-size: 52px; line-height: 1; }
+/* The logo carries the game name; the h1 stays for screen readers. */
+.logoImg { display: block; width: min(250px, 62%); height: auto; margin: -6px auto -2px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 h1 { margin: 4px 0 0; font-size: clamp(32px, 9vw, 44px); font-weight: 900; letter-spacing: -.02em;
   background: linear-gradient(180deg, #fff, var(--mint)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 h2 { margin: 0 0 4px; font-size: 28px; text-align: center; }
@@ -90,7 +93,8 @@ kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 5px; fon
   background: linear-gradient(180deg, #19a56a, var(--green)); border-color: #23c47f;
   font-size: 20px; padding: 15px; box-shadow: 0 6px 20px rgba(25,165,106,.35);
 }
-.panel button.lang { padding: 8px 14px; font-size: 14px; align-self: center; border-radius: 999px; }
+.panel h2.ask { margin: 6px 0 2px; font-size: clamp(17px, 4.6vw, 22px); line-height: 1.25; color: #ffe15a; }
+.panel button.second { border: 2px solid rgba(255,225,90,0.7); font-weight: 800; }
 .rules { margin: 0; padding-left: 18px; line-height: 1.45; font-size: 14px; }
 .rules li { margin: 4px 0; }
 
@@ -141,6 +145,7 @@ kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 5px; fon
 @media (max-height: 640px) {
   .panel { padding: 16px; gap: 7px; }
   .logo { font-size: 36px; }
+  .logoImg { width: min(150px, 40%); }
   .panel button { padding: 10px; }
   .bigscore { font-size: 42px; }
   .headline { font-size: 18px; }
@@ -151,9 +156,3 @@ kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 5px; fon
 body[data-mode="classic"] .lassoOnly, body[data-mode="classic"] #hud .lassoOnly { display: none; } /* #hud .stat has an id selector */
 #playLassoBtn, #shareBtn { background: linear-gradient(180deg, #d9a85b, #a8742f); border-color: #e7b86a; box-shadow: 0 6px 20px rgba(201,162,107,.35); }
 
-/* Bundled Bangla font for share cards (js/share.js). Noto Sans Bengali, SIL OFL 1.1. */
-@font-face {
-  font-family: 'KTO Bangla'; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url(../assets/fonts/noto-sans-bengali-800.woff2) format('woff2');
-  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+200C-200D, U+25CC;
-}

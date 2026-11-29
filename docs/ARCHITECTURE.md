@@ -35,7 +35,7 @@ an extension point).
   `assets.js`: `hasAnim`, `getFrame(def, anim, t)`, `getFrameAt(def, anim, k)` (progress, for
   emerge); walk strips preload, the rest load on first use. When a frame is available it replaces
   the static sprite and its fakes (waddle, lean/squash, bob); otherwise the old path is used.
-  Mapping: walking → walk; Rope 'Em! roped (`pose 'kicked'`) and yanked → struggle; jail → jailed;
+  Mapping: walking → walk; Catch 'Em roped (`pose 'kicked'`) and yanked → struggle; jail → jailed;
   classic flee → kicked; climbing out of a hole → emerge (by climb progress).
   **Heroes** (2026-11-19): `kick` (classic kick, by kick progress), `run` (orbit/chase), `throw`
   (by rope age), `pull` (reeling), `cheer`; sources are magenta-keyed sheets in `art-src/heroes/<id>/`,
@@ -67,7 +67,7 @@ an extension point).
 
 ```
 index.html ──loads──> js/main.js (UI glue)
-                         ├── js/lasso.js (LassoGame extends Game: Rope 'Em! mode)
+                         ├── js/lasso.js (LassoGame extends Game: Catch 'Em mode)
                          ├── js/share.js (share cards, ranks, headlines, challenge links)
                          ├── js/game.js (engine: Game class)
                          │      ├── js/map.js        (geometry + map data)
@@ -98,8 +98,8 @@ There are two **play modes**, each a `Game` instance on the same canvas (`main.j
 input; `setMode(m)` switches, sets `body[data-mode]` (CSS hides `.lassoOnly` in classic),
 and saves `kto-mode`. `window.__game` is always the active one.
 - **classic** = `Game` (`js/game.js`): this whole document unless stated otherwise.
-- **lasso** ("Rope 'Em!") = `LassoGame extends Game` (`js/lasso.js`), see
-  "Rope 'Em! mode" below and `docs/PLAN-lasso.md`.
+- **lasso** ("Catch 'Em") = `LassoGame extends Game` (`js/lasso.js`), see
+  "Catch 'Em mode" below and `docs/PLAN-lasso.md`.
 
 Override points in `Game` that the lasso mode uses: `updateEffects(dt)` (cosmetics, all
 modes) / `updatePlay(dt)` (simulation), `nextWave()`, `spawn()`, `spawnPoint()`,
@@ -251,7 +251,7 @@ shield → `+1` up to `MAX_SHIELD` (3; not dropped when full). Power-ups
 live 6 s and blink in the last 1.5 s. Adding a power-up = entry in `POWERUPS` + branch
 in `collect()` + `pu.*`, `puName.*`, `puDesc.*` strings.
 
-## Rope 'Em! mode (`js/lasso.js`) — design v2
+## Catch 'Em mode (`js/lasso.js`) — design v2
 Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
 - **Lurkers** live outside Bangladesh: `lurkPoint(near, maxDist)` / `lurkOK(x, y)`. A lurk
   point is on Indian land, not in BD, `lurkMin..MaxBorderDist` from the border and on
@@ -271,7 +271,9 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
   - `landLoop()` (stealth / dodge / miss);
   - reel: auto for 1 HP, else a tug meter (`reelPerTap / strength`, `pullBase × strength`/s,
     strength = `hp^strengthExp` × `mainPullMul`);
-  - `snap()` → `state: 'dash'`, then lurk.
+  - `snap()` → `state: 'dash'`, then lurk; costs points (`snapPenaltyMul` × the crook's points,
+    `snapPenaltyMain` for Hasina, never below 0). Without taps for `idleBreakAfter` s the tug
+    meter drains `idleBreakMul`× faster (`r.idle`).
 - **Lockup**: `lockUp(e)` scores the catch (combo) and pushes a yank; `updateYanks()` lands
   it in `jail` (types) after `yankTime`, `locked++`, and levels up every `levelEvery`. A
   Hasina landing → `win()` (bonus `winBonusPerLife × lives`, confetti, `won = true`, the
@@ -282,6 +284,18 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
 - **Drawing** (`drawLayer`): `drawJail()` (stone box at DHAKA, the last 8 prisoners' faces,
   bars, 🔒 count, shake), the orbit circle, red sneak lines, `drawYanks()` (spinning arc
   into the jail), rope / loop / tug meter, the chase line, the hero, and the range ring.
+- **Same-type cap (2026-11-28):** `Game.roomFor(type)` / `countOf` (enemies + warnings) keep at
+  most `CONFIG.spawn.maxSameType` (2) of one character on the map in both modes. `spawn()` refuses
+  beyond that; pick sites choose something else: `warnNext()`/`allowedType()` (classic queue; it
+  waits when every unlocked type is full), `pickAllowed()` (summons, splits), lasso `pickType()`.
+- **Hero hand + pull (2026-11-28):** `HEROES[id].hands` holds the measured rope-hand point per
+  frame of the `pull`/`throw` strips; `heroHand()` maps it to the screen (mirror + lean) so the
+  rope starts in the fist. While reeling a tough crook each tap advances one pull frame
+  (`r.pulls`), rocks the hero back (`r.yank`, `heroPose()`), kicks up dust; the rope glows red
+  under `FX.frayBelow`.
+- **Jail (2026-11-28):** `drawJail()` draws a brick cell block: battlement roof with a
+  "JAIL n" sign (`lJail`, pops on delivery via `jailPopT`), a barred window (steel bars, cross
+  bar, brass padlock), hazard-striped base. Inside: one face per character (latest 4) with ×N.
 - **Rope look (2026-11-19):** while reeling, `LassoGame.drawEnemy` wraps the roped crook: back
   half of the loop → body (squeezed as the loop bites) → front half + knot. `loopGeom(e, r)` drops
   the loop from head height to the waist and cinches it (`r.cinch`, ease-out-back) and shifts it
@@ -309,7 +323,7 @@ Map labels come from `LABELS[].key` → `t('map.<key>')`, so they follow the lan
 ## Share loop (`js/share.js`, PLAN-v3 phase 1)
 - The game-over screen leads with a funny **headline** (`headline(s)`: classic uses
   `mainTries` = Hasina appearances and `mains` = times she was kicked back), the score, a
-  **rank** (`rankOf(s)`, thresholds in `CONFIG.share`: classic counts `caught`, Rope 'Em!
+  **rank** (`rankOf(s)`, thresholds in `CONFIG.share`: classic counts `caught`, Catch 'Em
   counts `locked`, a win is at least rank 4) and a **share card** preview.
 - `drawCard(ctx, w, h, data)` draws the card on any canvas: portrait for the post
   (1080×1350) and story (1080×1920) images, landscape for the 1200×630 link preview;
@@ -334,7 +348,7 @@ Map labels come from `LABELS[].key` → `t('map.<key>')`, so they follow the lan
 | Key | Value |
 |---|---|
 | `kto-best` | `{ score, wave }` (classic) |
-| `kto-best-lasso` | `{ score, wave }` (Rope 'Em!; `wave` = round) |
+| `kto-best-lasso` | `{ score, wave }` (Catch 'Em; `wave` = round) |
 | `kto-mode` | last picked mode, `'classic'` / `'lasso'` |
 | `kto-lang` | `'en'` / `'bn'` (default: Bangla if `navigator.language` starts with `bn`) |
 | `kto-muted` | `'1'` / `'0'` |
@@ -361,5 +375,7 @@ generated how-to tables and game-over stats.
   Tested headless (chromium headless shell): v16 → v17 deploy, one visit → the page reloads
   itself ~1 s later on the new build. Still bump `VERSION` for every shipped change.
 - Manifest: fullscreen, any orientation, icons in `icons/`.
+- Logo: `icons/logo.webp` (menu `<img class="logoImg">`, and `drawLogo` on share cards, with the text
+  title as fallback). It and the app icons come from `tools/build-logo.mjs` (magenta-keyed Flow render).
 - `main.js` shows an "Install app" button on `beforeinstallprompt`, and an iOS
   "Add to Home Screen" hint on iOS Safari when not standalone.

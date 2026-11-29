@@ -38,6 +38,11 @@ const FX = {
   squeeze: 0.1, // how much the body gets squeezed as the loop bites
   twangDecay: 5, // 1/s, a tap's rope vibration dies out this fast
   twangPx: 6, // px, vibration amplitude right after a tap
+  yankDecay: 7, // 1/s, the hero's lean-back jerk after a tap dies out this fast
+  yankLean: 0.2, // rad, how far the hero rocks back on a tap
+  yankBackPx: 4, // px, how far the hero steps back on a tap
+  frayBelow: 0.3, // tug level under which the rope flashes red (about to snap)
+  jailPop: 0.35, // s, the jail's counter pops after a delivery
   throwAnimTime: 0.35, // s, the throw strip plays once over this, then holds the pointing frame
 };
 
@@ -65,6 +70,7 @@ export class LassoGame extends Game {
     this.rope = null;
     this.yanks = []; // crooks flying into the jail: { def, type, x0, y0, t }
     this.jailShakeT = 0;
+    this.jailPopT = 0;
     // hero
     this.heroA = 0; // orbit angle around Dhaka
     this.heroDir = 1;
@@ -158,7 +164,8 @@ export class LassoGame extends Game {
   // ---------------------------------------------------------------- spawning
   pickType() {
     const n = 1 + (this.level - 1) * L.unlockPerLevel;
-    return weighted(this.wavePool(n));
+    const open = this.wavePool(n).filter(([k]) => this.roomFor(k)); // max 2 of a kind on the map
+    return open.length ? weighted(open) : null;
   }
 
   // Game.warn() telegraphs a spawn at spawnPoint().
@@ -169,8 +176,9 @@ export class LassoGame extends Game {
 
   spawn(type, at = null, primary = !at, emerge = true) {
     const def = CHARACTERS[type];
+    if (!def || !this.roomFor(type)) return; // never more than maxSameType of one character
     const p = at || this.spawnPoint();
-    if (!def || !p) return;
+    if (!p) return;
     const main = def.tier === 1;
     const e = {
       type, def, x: p.x, y: p.y, tx: p.x, ty: p.y, phase: 0,
@@ -381,7 +389,7 @@ export class LassoGame extends Game {
     best.pose = 'kicked';
     best.near = Infinity;
     best.hitFlash = CONFIG.combat.hitFlashTime;
-    Object.assign(r, { phase: 'reel', target: best, cx: best.x, cy: best.y, auto: best.hp <= 1, tug: L.reelStart, autoT: 0, cinch: 0, twang: 0.6 });
+    Object.assign(r, { phase: 'reel', target: best, cx: best.x, cy: best.y, auto: best.hp <= 1, tug: L.reelStart, autoT: 0, cinch: 0, twang: 0.6, yank: 1, pulls: 0, idle: 0 });
     sfx.hit();
     this.burst(best.x, best.y, '#c9a26b', 10);
     this.quip(best); // "Not again!" as the loop lands (CONFIG.fun)
@@ -415,12 +423,18 @@ export class LassoGame extends Game {
     if (!this.enemies.includes(e)) { r.phase = 'back'; return; }
     r.cinch += dt; // loop tightening around the crook (drawing only)
     r.twang = Math.max(0, r.twang - FX.twangDecay * dt);
+    r.yank = Math.max(0, r.yank - FX.yankDecay * dt);
     let prog;
     if (r.auto) {
       r.autoT += dt;
       prog = r.autoT / L.autoReelTime;
     } else {
-      if (this.freezeT <= 0) r.tug -= L.pullBase * this.strength(e) * dt;
+      if (this.freezeT <= 0) {
+        // Keep pulling: once the taps stop, the crook drags the rope back much faster.
+        r.idle += dt;
+        const give = r.idle > L.idleBreakAfter ? L.idleBreakMul : 1;
+        r.tug -= L.pullBase * this.strength(e) * give * dt;
+      }
       if (r.tug <= 0) { this.snap(e); return; }
       prog = (r.tug - L.reelStart) / (1 - L.reelStart);
     }
@@ -439,7 +453,13 @@ export class LassoGame extends Game {
       state: 'dash', dashT: L.breakDashTime, pose: null, near: Infinity,
       tx: e.x + (dx / d) * L.ropeRange, ty: e.y + (dy / d) * L.ropeRange,
     });
-    this.floater(this.sx(e.x), this.sy(e.y) - 24, tr('lSnapped'), '#ff8a8a', 1);
+    // The broken rope costs points (never below zero).
+    const lost = Math.min(this.score, Math.round(e.def.tier === 1 ? L.snapPenaltyMain : e.def.points * L.snapPenaltyMul));
+    this.score -= lost;
+    this.floater(this.sx(e.x), this.sy(e.y) - 24, lost ? `${tr('lSnapped')} −${fmt(lost)}` : tr('lSnapped'), '#ff8a8a', 1.15);
+    this.burst((e.x + this.hx) / 2, (e.y + this.hy) / 2, FX.ropeLight, 12); // rope fibres fly where it broke
+    this.shake = Math.max(this.shake, 0.2);
+    navigator.vibrate?.(60);
     this.combo = 0;
     play('leak');
     this.rope.phase = 'back';
@@ -476,7 +496,8 @@ export class LassoGame extends Game {
       for (let i = 0; i < n; i++) {
         const p = this.lurkPoint(e, L.waypointMaxDist);
         // Splitter children come out of the roped character: no hole, no emerge.
-        if (p) this.spawn(into[Math.floor(Math.random() * into.length)], p, false, false);
+        const kind = this.pickAllowed(into);
+        if (p && kind) this.spawn(kind, p, false, false);
       }
     }
     this.yanks.push({ def: e.def, type: e.type, x0: e.x, y0: e.y, t: 0 });
@@ -494,6 +515,7 @@ export class LassoGame extends Game {
       this.burst(DHAKA[0], DHAKA[1], '#9aa0a6', 12); // dust as it hits the cell
       sfx.hit();
       this.jailShakeT = FX.jailShake;
+      this.jailPopT = FX.jailPop;
       if (this.locked % L.levelEvery === 0) { // level up: banner, faster spawn rate
         this.level++;
         this.wave = this.level;
@@ -558,6 +580,10 @@ export class LassoGame extends Game {
       if (!r.auto) {
         r.tug += L.reelPerTap / this.strength(r.target);
         r.twang = 1; // each yank makes the taut rope vibrate
+        r.yank = 1; // ...and the hero rocks back with it
+        r.pulls++; // one tap = one hand-over-hand pull frame
+        r.idle = 0;
+        this.burst(this.hx, this.hy + 0.06, '#c9b08a', 3); // heels dig in
         this.ripple(px, py);
         sfx.hit();
       }
@@ -582,6 +608,7 @@ export class LassoGame extends Game {
     super.updateEffects(dt);
     this.cheerT = Math.max(0, this.cheerT - dt);
     this.jailShakeT = Math.max(0, this.jailShakeT - dt);
+    this.jailPopT = Math.max(0, this.jailPopT - dt);
   }
 
   updatePlay(dt) {
@@ -593,7 +620,8 @@ export class LassoGame extends Game {
     const cap = Math.min(L.maxOnMapCap, Math.floor(L.maxOnMapBase + L.maxOnMapPerLevel * (this.level - 1)));
     this.spawnT -= dt;
     if (this.spawnT <= 0 && this.enemies.length + this.warnings.length < cap) {
-      this.warn(this.pickType());
+      const type = this.pickType();
+      if (type) this.warn(type);
       this.spawnT = this.spawnInterval * rand(CONFIG.waves.jitterMin, CONFIG.waves.jitterMax);
     }
 
@@ -691,7 +719,8 @@ export class LassoGame extends Game {
           e.summonT = Math.max(CONFIG.spawn.summonMinInterval, e.def.summons.every - this.wave * CONFIG.spawn.summonSpeedupPerWave);
           const kinds = e.def.summons.types;
           const p = this.lurkPoint(e, CONFIG.spawn.summonSpread);
-          if (p && this.enemies.length < L.maxOnMapCap) this.spawn(kinds[Math.floor(Math.random() * kinds.length)], p);
+          const kind = this.pickAllowed(kinds);
+          if (p && kind && this.enemies.length < L.maxOnMapCap) this.spawn(kind, p);
         }
       }
     }
@@ -741,7 +770,10 @@ export class LassoGame extends Game {
    */
   heroFrame(def) {
     if (!this.rope) return this.cheerT > 0 ? getFrame(def, 'cheer', this.time) : getFrame(def, 'run', this.time);
-    return this.rope.phase === 'reel'
+    const r = this.rope;
+    // Tough crooks: every tap is one hand-over-hand pull. Small fry reel in on their own.
+    if (r.phase === 'reel' && !r.auto) return getFrameAt(def, 'pull', ((r.pulls % 4) + 0.5) / 4);
+    return r.phase === 'reel'
       ? getFrame(def, 'pull', this.time)
       : getFrameAt(def, 'throw', clamp((this.rope.age || 0) / FX.throwAnimTime, 0, 1));
   }
@@ -755,68 +787,154 @@ export class LassoGame extends Game {
   /** The jail at Dhaka: a stone box with prisoners behind bars and a 🔒 count. */
   drawJail() {
     const { ctx } = this;
+    const w = Math.max(100, this.s * 0.85);
+    const h = w * 0.7;
+    const roofH = h * 0.17, baseH = h * 0.11;
+    const pop = this.jailPopT / FX.jailPop; // 1 → 0 after a delivery
+    ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const w = Math.max(84, this.s * 0.75);
-    const h = w * 0.75;
-    ctx.save();
     const jx = this.sx(DHAKA[0]);
     const jy = this.sy(DHAKA[1]);
     if (this.jailShakeT > 0) ctx.translate(jx + rand(-FX.jailShakePx, FX.jailShakePx), jy + rand(-FX.jailShakePx, FX.jailShakePx));
     else ctx.translate(jx, jy);
-    // stone box
-    roundRect(ctx, -w / 2, -h / 2, w, h, 8);
-    ctx.fillStyle = '#3b3f47';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#9aa0a6';
+    const L0 = -w / 2, T0 = -h / 2;
+
+    // ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(0, h / 2 + 2, w * 0.58, h * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+
+    // stone wall with brick courses
+    const wallTop = T0 + roofH, wallH = h - roofH - baseH;
+    let g = ctx.createLinearGradient(0, wallTop, 0, wallTop + wallH);
+    g.addColorStop(0, '#7b808b'); g.addColorStop(1, '#4b4f59');
+    ctx.fillStyle = g;
+    ctx.fillRect(L0, wallTop, w, wallH);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L0, wallTop, w, wallH); ctx.clip();
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 1;
+    const rows = 6, bh = wallH / rows, bw = w / 6;
+    ctx.beginPath();
+    for (let i = 1; i < rows; i++) { ctx.moveTo(L0, wallTop + i * bh); ctx.lineTo(L0 + w, wallTop + i * bh); }
+    for (let i = 0; i < rows; i++) {
+      for (let x = L0 + (i % 2 ? bw / 2 : 0); x < L0 + w; x += bw) { ctx.moveTo(x, wallTop + i * bh); ctx.lineTo(x, wallTop + (i + 1) * bh); }
+    }
     ctx.stroke();
-    // the last 8 prisoners in a 4×2 grid
-    const inmates = this.jail.slice(-8);
-    const cols = 4, rows = 2;
-    const cw = w / cols, ch = h / rows;
-    inmates.forEach((type, i) => {
+    ctx.restore();
+
+    // the cell window: dark inside, deeper at the top
+    const wx = L0 + w * 0.09, wy = wallTop + wallH * 0.1, ww = w * 0.82, wh = wallH * 0.82;
+    ctx.fillStyle = '#2b2e35'; // stone frame
+    ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+    g = ctx.createLinearGradient(0, wy, 0, wy + wh);
+    g.addColorStop(0, '#07080b'); g.addColorStop(1, '#232733');
+    ctx.fillStyle = g;
+    ctx.fillRect(wx, wy, ww, wh);
+
+    // prisoners crowd the bars: one face per character (newest in front), with a ×N tag
+    const seen = new Map();
+    for (const type of this.jail) { seen.delete(type); seen.set(type, (seen.get(type) || 0)); }
+    for (const type of this.jail) seen.set(type, seen.get(type) + 1);
+    const faces = [...seen.entries()].slice(-4);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
+    const slot = ww / Math.max(faces.length, 3);
+    const fs = Math.min(wh * 1.05, slot * 1.45);
+    faces.forEach(([type, count], i) => {
       const cdef = CHARACTERS[type];
       if (!cdef) return;
-      const gx = -w / 2 + (i % cols) * cw + cw / 2;
-      const gy = -h / 2 + Math.floor(i / cols) * ch + ch / 2;
-      const r = Math.min(cw, ch) * 0.4;
-      // Jailed portraits fidget behind the bars (this.time is the game clock;
-      // the per-cell offset stops every face moving in lockstep).
+      const fx = wx + ww / 2 + (i - (faces.length - 1) / 2) * slot;
+      const fy = wy + wh - fs / 2 + 1 + Math.sin(this.time * 2 + i * 1.7) * 1.2; // shuffling about
       const frame = getFrame(cdef, 'jailed', this.time + i * 0.37);
-      if (frame) {
-        ctx.drawImage(frame.img, frame.sx, 0, frame.side, frame.side, gx - r, gy - r, r * 2, r * 2);
-        return;
-      }
-      const spr = getSprite(cdef, 'idle');
-      if (spr) ctx.drawImage(spr, gx - r, gy - r, r * 2, r * 2);
+      const spr = frame ? null : getSprite(cdef, 'idle');
+      if (frame) ctx.drawImage(frame.img, frame.sx, 0, frame.side, frame.side, fx - fs / 2, fy - fs / 2, fs, fs);
+      else if (spr) ctx.drawImage(spr, fx - fs / 2, fy - fs / 2, fs, fs);
       else {
         ctx.fillStyle = cdef.color;
-        ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill();
-        ctx.font = `${r * 1.2}px ${EMOJI_FONT}`;
-        ctx.fillText(cdef.emoji, gx, gy);
+        ctx.beginPath(); ctx.arc(fx, fy, fs * 0.38, 0, Math.PI * 2); ctx.fill();
+        ctx.font = `${fs * 0.5}px ${EMOJI_FONT}`;
+        ctx.fillText(cdef.emoji, fx, fy);
+      }
+      if (count > 1) {
+        ctx.font = `800 ${Math.max(9, fs * 0.26)}px system-ui, sans-serif`;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.strokeText(`×${fmt(count)}`, fx + fs * 0.26, wy + wh - fs * 0.16);
+        ctx.fillStyle = '#ffe15a';
+        ctx.fillText(`×${fmt(count)}`, fx + fs * 0.26, wy + wh - fs * 0.16);
       }
     });
-    // dark vertical bars over them
-    ctx.fillStyle = 'rgba(20,22,26,0.9)';
-    const bars = 4; // few, thin bars so the faces stay readable
-    const barW = Math.max(2, w * 0.03);
+    // shadow under the lintel
+    g = ctx.createLinearGradient(0, wy, 0, wy + wh * 0.3);
+    g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(wx, wy, ww, wh * 0.3);
+    ctx.restore();
+
+    // round steel bars with a highlight, one cross bar, rivets
+    const bars = 5, barW = Math.max(3, w * 0.034);
+    const steel = (x0, y0, x1, y1) => {
+      const sg = ctx.createLinearGradient(x0, y0, x1, y1);
+      sg.addColorStop(0, '#15171b'); sg.addColorStop(0.45, pop > 0.5 ? '#ffffff' : '#aab0ba'); sg.addColorStop(1, '#1d2026');
+      return sg;
+    };
     for (let i = 1; i <= bars; i++) {
-      const bx = -w / 2 + (w / (bars + 1)) * i;
-      ctx.fillRect(bx - barW / 2, -h / 2, barW, h);
+      const bx = wx + (ww / (bars + 1)) * i;
+      ctx.fillStyle = steel(bx - barW / 2, 0, bx + barW / 2, 0);
+      ctx.fillRect(bx - barW / 2, wy - 2, barW, wh + 4);
     }
-    // padlock + count badge on top
-    const label = `🔒 ${fmt(this.locked)}`;
-    ctx.font = '800 12px system-ui, sans-serif';
-    const tw = ctx.measureText(label).width + 14;
-    roundRect(ctx, -tw / 2, -h / 2 - 20, tw, 18, 9);
-    ctx.fillStyle = '#1c1f24';
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#9aa0a6';
-    ctx.stroke();
-    ctx.fillStyle = '#ffe15a';
-    ctx.fillText(label, 0, -h / 2 - 11);
+    const cy = wy + wh * 0.3;
+    ctx.fillStyle = steel(0, cy - barW / 2, 0, cy + barW / 2);
+    ctx.fillRect(wx - 2, cy - barW / 2, ww + 4, barW);
+    ctx.fillStyle = '#0e0f12';
+    for (let i = 1; i <= bars; i++) { ctx.beginPath(); ctx.arc(wx + (ww / (bars + 1)) * i, cy, barW * 0.42, 0, Math.PI * 2); ctx.fill(); }
+
+    // brass padlock hanging from the cross bar
+    const px = wx + ww * 0.5, py = cy + barW * 2.1, pw = barW * 2.6;
+    ctx.strokeStyle = '#c9ced6'; ctx.lineWidth = Math.max(1.5, barW * 0.5);
+    ctx.beginPath(); ctx.arc(px, py - pw * 0.35, pw * 0.3, Math.PI, 0); ctx.stroke();
+    roundRect(ctx, px - pw / 2, py - pw * 0.35, pw, pw * 0.8, 2);
+    ctx.fillStyle = '#e2b23a'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#7a5a12'; ctx.stroke();
+    ctx.fillStyle = '#5a400c';
+    ctx.beginPath(); ctx.arc(px, py + pw * 0.02, pw * 0.11, 0, Math.PI * 2); ctx.fill();
+
+    // hazard-striped base
+    const by = T0 + h - baseH;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L0 - 3, by, w + 6, baseH); ctx.clip();
+    ctx.fillStyle = '#1b1c1f'; ctx.fillRect(L0 - 3, by, w + 6, baseH);
+    ctx.fillStyle = '#f2c230';
+    for (let x = L0 - baseH; x < L0 + w + 6; x += baseH * 1.6) {
+      ctx.beginPath(); ctx.moveTo(x, by + baseH); ctx.lineTo(x + baseH, by); ctx.lineTo(x + baseH * 1.8, by); ctx.lineTo(x + baseH * 0.8, by + baseH); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // roof slab with battlements
+    g = ctx.createLinearGradient(0, T0, 0, T0 + roofH);
+    g.addColorStop(0, '#9aa0ab'); g.addColorStop(1, '#5d626d');
+    ctx.fillStyle = g;
+    ctx.fillRect(L0 - 4, T0, w + 8, roofH);
+    const cw = (w + 8) / 9;
+    for (let i = 0; i < 9; i += 2) ctx.fillRect(L0 - 4 + i * cw, T0 - roofH * 0.42, cw, roofH * 0.45);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(L0 - 4, T0 + roofH - 2, w + 8, 2);
+
+    // sign: JAIL + the count, popping when someone is thrown in
+    const label = `${tr('lJail')} ${fmt(this.locked)}`;
+    ctx.save();
+    ctx.translate(0, T0 + roofH * 0.42);
+    const sc = 1 + 0.45 * Math.sin(pop * Math.PI);
+    ctx.scale(sc, sc);
+    ctx.font = `900 ${Math.max(11, roofH * 0.95)}px system-ui, sans-serif`;
+    const tw = ctx.measureText(label).width + 16, th = Math.max(16, roofH * 1.25);
+    roundRect(ctx, -tw / 2, -th / 2, tw, th, 4);
+    ctx.fillStyle = '#16171a'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#f2c230'; ctx.stroke();
+    ctx.fillStyle = pop > 0 ? '#ffffff' : '#f2c230';
+    ctx.fillText(label, 0, 1);
+    ctx.restore();
+
     ctx.restore();
   }
 
@@ -841,7 +959,7 @@ export class LassoGame extends Game {
   }
 
   /** Two-tone stroke along a path: dark rope body + a dashed twisted-strand highlight. */
-  ropeStroke(path, t, w = FX.ropeW) {
+  ropeStroke(path, t, w = FX.ropeW, tint = null) {
     const { ctx } = this;
     ctx.save();
     ctx.lineCap = 'round';
@@ -853,11 +971,17 @@ export class LassoGame extends Game {
     ctx.setLineDash([w * 1.4, w * 1.1]);
     ctx.lineDashOffset = -t * 30; // strands seem to run as the rope is hauled in
     ctx.beginPath(); path(); ctx.stroke();
+    if (tint) { // warning glow over the whole rope
+      ctx.setLineDash([]);
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = w * 1.25;
+      ctx.beginPath(); path(); ctx.stroke();
+    }
     ctx.restore();
   }
 
   /** The rope from the hero's hand: sagging when slack, vibrating after a yank. */
-  drawRopeLine(x0, y0, x1, y1, sag, twang, t) {
+  drawRopeLine(x0, y0, x1, y1, sag, twang, t, tint = null) {
     const { ctx } = this;
     const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len, ny = dx / len; // unit normal
@@ -871,7 +995,27 @@ export class LassoGame extends Game {
         const px = x0 + dx * s + nx * wob, py = y0 + dy * s + bow + ny * wob;
         if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
       }
-    }, t);
+    }, t, FX.ropeW, tint);
+  }
+
+  /** The hero's lean-back jerk right after a tap on the rope (rotation about the feet + a step back). */
+  heroPose(size) {
+    const y = this.rope?.phase === 'reel' ? (this.rope.yank || 0) : 0;
+    return { a: -this.heroFacing * y * FX.yankLean, dx: -this.heroFacing * y * FX.yankBackPx, pivot: size * 0.46 };
+  }
+
+  /**
+   * Screen position of the hero's rope hand: the measured hand point of the frame
+   * on screen (HEROES[id].hands), mirrored and moved with the same lean as the
+   * sprite. Falls back to a fixed offset for stills / the emoji disc.
+   */
+  heroHand(def, frame, size, pose, cx, cy) {
+    const anim = this.rope?.phase === 'reel' ? 'pull' : 'throw';
+    const uv = frame && this.rope ? def.hands?.[anim]?.[frame.i] : null;
+    const [u, v] = uv || [0.72, 0.4];
+    const lx = this.heroFacing * (u - 0.5) * size, ly = (v - 0.5) * size - pose.pivot;
+    const c = Math.cos(pose.a), s = Math.sin(pose.a);
+    return [cx + pose.dx + lx * c - ly * s, cy + pose.pivot + lx * s + ly * c];
   }
 
   /** Back half (behind the body) or front half + knot of the loop around a roped crook. */
@@ -986,7 +1130,11 @@ export class LassoGame extends Game {
     const hx = this.sx(this.hx), hy = this.sy(this.hy);
     const running = !this.rope && this.mode === 'playing';
     const bob = running ? Math.abs(Math.sin(t * 12)) * 3 : 0;
-    const handX = hx + this.heroFacing * size * 0.22, handY = hy - size * 0.18 - bob;
+    // The hero's frame is picked first: the rope must start in the hand of that exact frame.
+    const frame = this.heroFrame(def);
+    const sprite = frame ? null : this.heroSprite(def);
+    const pose = this.heroPose(size);
+    const [handX, handY] = this.heroHand(def, frame, size, pose, hx, hy - bob);
 
     // 5. rope + loop + tug meter (while reeling, the loop itself is drawn around
     //    the crook in drawEnemy so its back half can go behind the body)
@@ -1002,7 +1150,10 @@ export class LassoGame extends Game {
       const len = Math.hypot(ex - handX, ey - handY);
       // slack while flying, nearly straight once it's pulled tight
       const sag = r.phase === 'reel' ? 3 + 9 * (1 - tension) : 10 + len * 0.08;
-      this.drawRopeLine(handX, handY, ex, ey, sag, r.phase === 'reel' ? r.twang : 0, t);
+      // about to snap: the rope flashes red
+      const fray = r.phase === 'reel' && !r.auto ? clamp(1 - r.tug / FX.frayBelow, 0, 1) : 0;
+      const tint = fray > 0 ? `rgba(255,60,60,${(fray * (0.55 + 0.45 * Math.sin(t * 26))).toFixed(3)})` : null;
+      this.drawRopeLine(handX, handY, ex, ey, sag, r.phase === 'reel' ? r.twang : 0, t, tint);
       if (r.phase !== 'reel') { // the open loop spinning through the air
         const loopR = L.loopRadius * this.mods.tapRadius * this.s;
         this.ropeStroke(() => ctx.ellipse(ex, ey, loopR, loopR * 0.6, r.phase === 'out' ? (t * 8) % (Math.PI * 2) : 0, 0, Math.PI * 2), t);
@@ -1042,12 +1193,11 @@ export class LassoGame extends Game {
     }
 
     // 7. the hero (animation strip when present, else still poses, else emoji disc)
-    const frame = this.heroFrame(def);
-    const sprite = frame ? null : this.heroSprite(def);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath(); ctx.ellipse(hx, hy + size * 0.42, size * 0.32, size * 0.11, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save();
-    ctx.translate(hx, hy - bob);
+    ctx.translate(hx + pose.dx, hy - bob);
+    ctx.translate(0, pose.pivot); ctx.rotate(pose.a); ctx.translate(0, -pose.pivot); // rock back about the feet
     if (frame) {
       if (this.heroFacing < 0) ctx.scale(-1, 1); // sprites face right
       ctx.drawImage(frame.img, frame.sx, 0, frame.side, frame.side, -size / 2, -size / 2, size, size);

@@ -77,7 +77,7 @@ function stripFrame(path, frameOf) {
   const n = Math.max(1, Math.round(img.naturalWidth / img.naturalHeight));
   const side = img.naturalHeight;
   const frame = Math.min(n - 1, frameOf(n)); // clamp: never read past the row
-  return { img, sx: frame * side, side };
+  return { img, sx: frame * side, side, i: frame, n };
 }
 
 /**

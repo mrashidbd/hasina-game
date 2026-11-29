@@ -3,7 +3,7 @@ import { LassoGame } from './lasso.js';
 import { CHARACTERS, POWERUPS, TIERS } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
 import { unlockAudio, isMuted, setMuted, play as playSound, playMusic, stopMusic } from './audio.js';
-import { t, fmt, getLang, setLang } from './i18n.js';
+import { t, fmt, getLang } from './i18n.js';
 import { preloadImages, getSprite } from './assets.js';
 import { CONFIG } from './config.js';
 import {
@@ -156,8 +156,8 @@ function renderOver() {
 // One game per mode on the same canvas; only the active one draws and takes input.
 const hooks = { onHud, onBanner, onGameOver };
 const games = { classic: new Game($('game'), hooks), lasso: new LassoGame($('game'), hooks) };
-let mode = store.get('kto-mode', 'classic');
-if (!games[mode]) mode = 'classic';
+let mode = store.get('kto-mode', 'lasso'); // Catch 'Em is the main mode
+if (!games[mode]) mode = 'lasso';
 let game = games[mode];
 games.lasso.active = mode === 'lasso';
 games.classic.active = mode === 'classic';
@@ -295,7 +295,7 @@ function renderQuick() {
 }
 function startQuickPlay() {
   unlockAudio();
-  setMode(quickMode || 'classic');
+  setMode(quickMode || 'lasso');
   play(selectedHero);
 }
 $('quickPlay').onclick = startQuickPlay;
@@ -349,7 +349,6 @@ function applyLang() {
   renderQuick();
   renderHeroes();
 }
-$('langBtn').onclick = () => { setLang(getLang() === 'bn' ? 'en' : 'bn'); applyLang(); };
 
 // Re-render sprite-based HTML once art has loaded (batched to one frame).
 let artRefresh = 0;

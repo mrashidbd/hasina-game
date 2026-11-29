@@ -1,6 +1,7 @@
-# Keep Them Out! 🛡️🇧🇩
+# No Entry! 🚫🇧🇩
 
-A browser game for desktop and mobile, installable as a PWA. Bangladesh sits in the
+A browser game for desktop and mobile, installable as a PWA. Two modes: **Catch 'Em** (main:
+rope the crooks and jail them) and **Kick 'Em** (kick them back over the border). English only. Bangladesh sits in the
 middle of the screen, and intruders try to get in across the border from India. Tap them before they
 cross. If even one gets in, the game is over.
 
@@ -42,7 +43,7 @@ When you ship changes, bump `VERSION` in `sw.js` so installed players get the up
 | `js/perks.js` | Per-run modifiers (`BASE_MODS`) |
 | `js/game.js` | Game engine: waves, spawning, movement, input, scoring, rendering |
 | `js/audio.js` | Synthesized sound effects (WebAudio, no files) |
-| `js/i18n.js` | English and Bangla text (language toggle on the menu; Bangla is picked automatically on Bangla devices) |
+| `js/i18n.js` | All UI text (English only) |
 | `js/main.js` | UI wiring, high score (localStorage), share, install prompt, SW registration |
 | `sw.js` / `manifest.webmanifest` / `icons/` | PWA: offline cache, install metadata, icons |
 | `CLAUDE.md` / `AGENTS.md` / `docs/` | Developer & AI-agent docs: conventions, architecture, changelog, TODO |
@@ -64,13 +65,13 @@ When you ship changes, bump `VERSION` in `sw.js` so installed players get the up
 5. When a wave is cleared there's a bonus and a short break, then the next, harder wave starts.
    There are no upgrade screens or extra buttons: just tap and catch (kept simple for all ages).
 6. Caught crooks sometimes say a funny line in a speech bubble ("Ouch!", "It wasn't me!"),
-   in English or Bangla (`quips` in `js/i18n.js`, chances in `CONFIG.fun`).
+   (`quips` in `js/i18n.js`, chances in `CONFIG.fun`).
 7. While Hasina is on the map, a gold HP bar under the HUD shows how much she has left.
 
 ## Character tiers
 
 Everything is configured in `js/data/enemies.js` (global numbers in `js/config.js`). Names, in
-English and Bangla, are in `js/i18n.js` under `char`. Art and sound prompts per character are in
+are in `js/i18n.js` under `char`. Art and sound prompts per character are in
 `docs/prompts/`. Until art exists each character is an emoji on a coloured circle.
 
 | Tier | Who | If they get in |
@@ -126,7 +127,7 @@ and how many points that cost.
 - Wave mix: the basic leaders are the backbone (fixed weights: Nazmul 4, Zakir 4, Momotaz 2). Every other small leader has weight `1 + 0.3 × wave`, every senior leader `0.8 + 0.28 × wave` (`CONFIG.waves`).
 - Hasina appears every 3rd wave (every 2nd from wave 12) with 5 more HP each time.
 
-## Rope 'Em! mode 🪢
+## Catch 'Em mode 🪢
 A second mode, picked on the menu (code: `js/lasso.js`, numbers: `CONFIG.lasso`, design:
 `docs/PLAN-lasso.md`). It uses the same characters, heroes, art and sounds.
 
@@ -140,7 +141,9 @@ A second mode, picked on the menu (code: `js/lasso.js`, numbers: `CONFIG.lasso`,
     circling.
 - Stealthy crooks can't be roped while faded, and Taposh may hop out of the loop.
 - 1-kick crooks are pulled in at once. Tougher ones fill a **tug meter** while you tap fast;
-  if it empties, the rope snaps.
+  if it empties, the rope snaps, the crook runs off and you **lose points** (the crook's own
+  points; 200 for Hasina). Keep tapping: after 0.8 s without a tap the meter drains 3× faster.
+- At most **2 of the same character** are on the map at once (both modes).
 - Caught crooks are **flung into the jail**. Every 6 lockups is a level-up: more crooks,
   faster crooks, more sneaking.
 - Every few seconds one crook **sneaks in** and runs for Dhaka. 3 that get in = game over
@@ -178,8 +181,9 @@ The HUD shows a small yellow bar under the combo counter: the time left to keep 
   A friend who opens one sees "Your friend scored … Can you beat that?" and one PLAY button.
 - `?play=classic` or `?play=lasso` skips the menu and hero select (handy for posts and ads).
 - Link previews use `icons/og-image.jpg` (rebuild: `node tools/cdp.mjs tools/og-image.mjs`).
+- Logo and app icons: `icons/logo.webp`, `icons/icon-*.png` (rebuild: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs`).
 
-| Rank | Classic (crooks caught) | Rope 'Em! (lockups) |
+| Rank | Classic (crooks caught) | Catch 'Em (lockups) |
 |---|---|---|
 | Sleepy guard | 0–9 | 0–4 |
 | Rookie guard | 10+ | 5+ |
@@ -190,7 +194,7 @@ The HUD shows a small yellow bar under the combo counter: the time left to keep 
 
 ## Controls
 - Mobile: tap
-- Desktop: click. <kbd>R</kbd> turns the hero (Rope 'Em!), <kbd>P</kbd>/<kbd>Esc</kbd> pauses, <kbd>Enter</kbd> starts.
+- Desktop: click. <kbd>R</kbd> turns the hero (Catch 'Em), <kbd>P</kbd>/<kbd>Esc</kbd> pauses, <kbd>Enter</kbd> starts.
 - The game pauses automatically when the app goes to the background.
 
 ## Swapping in real characters

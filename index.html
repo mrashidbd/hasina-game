@@ -3,30 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>Keep Them Out!</title>
+  <title>No Entry!</title>
   <meta name="description" content="Defend Bangladesh's border! Tap the intruders sneaking in from India before they cross the map.">
   <meta name="theme-color" content="#0b1d16">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Keep Them Out">
+  <meta name="apple-mobile-web-app-title" content="No Entry!">
   <!-- Link previews (Facebook / WhatsApp / X). og:image must be an absolute URL.
        Rebuild the image with: node tools/cdp.mjs tools/og-image.mjs -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mrashidbd.github.io/hasina-game/">
-  <meta property="og:site_name" content="ঢুকতে দেবো না! · Keep Them Out!">
-  <meta property="og:title" content="ঢুকতে দেবো না! · Keep Them Out!">
-  <meta property="og:description" content="ওরা বারবার বলে ফিরে আসবে। আমরা বারবার লাথি মেরে ফেরত পাঠাই! ফ্রি খেলো, স্কোর শেয়ার করো। · They keep saying they're coming back. We keep kicking them out!">
+  <meta property="og:site_name" content="No Entry!">
+  <meta property="og:title" content="No Entry!">
+  <meta property="og:description" content="They keep saying they're coming back. Catch 'em or kick 'em: your call. Play free and share your score!">
   <meta property="og:image" content="https://mrashidbd.github.io/hasina-game/icons/og-image.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A farmer kicks Hasina back out of Bangladesh">
-  <meta property="og:locale" content="bn_BD">
-  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://mrashidbd.github.io/hasina-game/icons/og-image.jpg">
   <link rel="stylesheet" href="css/style.css">
@@ -51,16 +50,16 @@
   <!-- Menu -->
   <section id="menu" class="screen">
     <div class="panel">
-      <div class="logo">🛡️🇧🇩</div>
-      <h1 data-i18n="title">Keep Them Out!</h1>
+      <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
+      <h1 class="sr" data-i18n="title">No Entry!</h1>
       <p class="tag" data-i18n="tagline"></p>
-      <button id="playBtn" class="primary" data-i18n="play">▶ KEEP THEM OUT</button>
-      <button id="playLassoBtn" class="primary" data-i18n="playLasso">🪢 ROPE 'EM!</button>
+      <h2 class="ask" data-i18n="menuAsk">How you wanna deal with the Awami goons?!</h2>
+      <button id="playLassoBtn" class="primary" data-i18n="playLasso">🪢 CATCH 'EM</button>
+      <button id="playBtn" class="second" data-i18n="play">🦶 KICK 'EM</button>
       <button id="howBtn" data-i18n="how">How to play &amp; points</button>
       <button id="installBtn" class="hidden" data-i18n="install">📲 Install app</button>
       <p id="iosHint" class="hint hidden" data-i18n="iosHint"></p>
       <p id="bestLine" class="best"></p>
-      <button id="langBtn" class="lang" data-i18n="langBtn">বাংলা</button>
       <p class="hint" data-i18n="disclaimer"></p>
     </div>
   </section>
@@ -77,8 +76,8 @@
   <!-- Instant play / challenge link (?play= / ?c=&k=&m=) -->
   <section id="quick" class="screen hidden">
     <div class="panel">
-      <div class="logo">🛡️🇧🇩</div>
-      <h1 data-i18n="title"></h1>
+      <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
+      <h1 class="sr" data-i18n="title"></h1>
       <p id="quickText" class="tag"></p>
       <button id="quickPlay" class="primary" data-i18n="quickPlay">▶ PLAY NOW</button>
       <button id="quickMenu" data-i18n="menu">Menu</button>
@@ -89,13 +88,14 @@
   <section id="howto" class="screen hidden">
     <div class="panel scroll">
       <h2 data-i18n="howTitle">How to play</h2>
+      <h3 data-i18n="lHowTitle">Catch 'Em</h3>
+      <ul class="rules" id="lRules"></ul>
+      <h3 data-i18n="kHowTitle">Kick 'Em</h3>
       <ul class="rules" id="rules"></ul>
       <h3 data-i18n="intruders">Intruders</h3>
       <div id="roster" class="table"></div>
       <h3><span data-i18n="powerups">Power-ups</span> <small data-i18n="tapCollect">(tap to collect)</small></h3>
       <div id="powers" class="table"></div>
-      <h3 data-i18n="lHowTitle">Rope 'Em! mode</h3>
-      <ul class="rules" id="lRules"></ul>
       <p class="hint" data-i18n="keys"></p>
       <button id="howBack" class="primary" data-i18n="gotIt">Got it</button>
     </div>

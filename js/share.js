@@ -8,9 +8,7 @@ import { EMOJI_FONT } from './game.js';
 import { HEROES } from './data/heroes.js';
 import { CHARACTERS } from './data/enemies.js';
 
-// "KTO Bangla" is the bundled Noto Sans Bengali (css/style.css, Bengali range only),
-// so cards look the same on every device; Latin text falls through to system-ui.
-const CARD_FONT = '"KTO Bangla", system-ui, "Noto Sans Bengali", "Hind Siliguri", sans-serif';
+const CARD_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const CARD_SIZES = { post: [1080, 1350], story: [1080, 1920] };
 // Host + path of the canonical URL, printed at the bottom of every card.
 const URL_TEXT = (() => {
@@ -218,6 +216,19 @@ function drawKicker(ctx, cx, baseline, size) {
   unshadow(ctx);
 }
 
+// The game logo (icons/logo.webp). Cards fall back to the text title until it has loaded.
+const LOGO = typeof Image === 'undefined' ? null : new Image();
+if (LOGO) LOGO.src = 'icons/logo.webp';
+const logoReady = () => !!(LOGO && LOGO.complete && LOGO.naturalWidth);
+
+/** Logo of height `hgt`, centred on cx with its top at `top`. */
+function drawLogo(ctx, cx, top, hgt) {
+  const wid = hgt * LOGO.naturalWidth / LOGO.naturalHeight;
+  shadow(ctx, hgt * 0.08);
+  ctx.drawImage(LOGO, cx - wid / 2, top, wid, hgt);
+  unshadow(ctx);
+}
+
 function drawTitle(ctx, cx, baseline, size) {
   ctx.font = font(900, size);
   ctx.textAlign = 'center';
@@ -329,8 +340,7 @@ export function drawCard(ctx, w, h, data) {
   const colW = portrait ? w - pad * 2 : w * 0.5 - pad; // text column width
   const cx = portrait ? w / 2 : w * 0.5 + colW / 2;    // text column centre
 
-  // Headline wrap (measured with its real font) and a title that shrinks to fit
-  // so Bangla text is never clipped.
+  // Headline wrap (measured with its real font) and a text title that shrinks to fit.
   const headLine = s ? headline(s) : t('cardPromo');
   ctx.font = font(800, f.head);
   const lines = wrapText(ctx, headLine, colW);
@@ -345,7 +355,8 @@ export function drawCard(ctx, w, h, data) {
   if (portrait) {
     // Distribute the blocks between the top edge and the footer.
     const kickerH = f.kicker * 1.35;
-    const titleH = tf * 1.15;
+    const logoH = logoReady() ? u * 0.19 : 0; // the logo replaces the text title
+    const titleH = logoH || tf * 1.15;
     let bandH = Math.max(u * 0.3, Math.min(h * 0.26, u * 0.46)); // character band
     const headH = lines.length * f.head * 1.3 + u * 0.02;
     const scoreH = s ? f.score + u * 0.085 + f.small * 1.4 : 0;
@@ -365,7 +376,8 @@ export function drawCard(ctx, w, h, data) {
     // Art first: the translucent flag disc must sit behind the title, not over it.
     drawCharacters(ctx, w / 2, y + bandH / 2, u, heroDef, lassoWin);
     drawKicker(ctx, cx, yKicker, f.kicker);
-    drawTitle(ctx, cx, yTitle, tf);
+    if (logoH) drawLogo(ctx, cx, yTitle - tf * 0.9, logoH);
+    else drawTitle(ctx, cx, yTitle, tf);
     y += bandH + gap;
     drawHeadLines(ctx, lines, cx, y, f.head);
     y += headH + gap;
@@ -373,13 +385,15 @@ export function drawCard(ctx, w, h, data) {
   } else {
     drawCharacters(ctx, w * 0.26, h * 0.55, u, heroDef, lassoWin);
     // The promo (link preview) has no score block, so its text sits lower, centred.
-    const top = h * (s ? 0.14 : 0.27);
+    const logoH = logoReady() ? u * (s ? 0.24 : 0.4) : 0;
+    const top = h * (s ? 0.14 : logoH ? 0.16 : 0.27);
     drawKicker(ctx, cx, top, f.kicker);
-    drawTitle(ctx, cx, top + f.kicker * 1.5 + tf * 0.9, tf);
-    drawHeadLines(ctx, lines, cx, top + f.kicker * 1.5 + tf * 1.3, f.head);
-    if (s) {
-      drawScoreBlock(ctx, s, cx, top + f.kicker * 1.5 + tf * 1.3 + lines.length * f.head * 1.3 + u * 0.02, f);
-    }
+    const yT = top + f.kicker * 0.6;
+    if (logoH) drawLogo(ctx, cx, yT, logoH);
+    else drawTitle(ctx, cx, top + f.kicker * 1.5 + tf * 0.9, tf);
+    const yHead = logoH ? yT + logoH + u * 0.01 : top + f.kicker * 1.5 + tf * 1.3;
+    drawHeadLines(ctx, lines, cx, yHead, f.head);
+    if (s) drawScoreBlock(ctx, s, cx, yHead + lines.length * f.head * 1.3 + u * 0.02, f);
   }
   drawFooter(ctx, cx, h, u);
   ctx.restore();
@@ -387,15 +401,9 @@ export function drawCard(ctx, w, h, data) {
 
 // ---------------------------------------------------------------- card export
 
-/** Load the bundled Bangla font before drawing (canvas doesn't wait for fonts). */
-export async function ensureCardFont() {
-  try { await document.fonts.load('800 40px "KTO Bangla"', 'বাংলা'); } catch { /* fall back */ }
-}
-
 /** Off-screen PNG of the share card: 'post' (1080×1350) or 'story' (1080×1920). */
 export async function makeCardBlob(s, size = 'post') {
   const [w, h] = CARD_SIZES[size] || CARD_SIZES.post;
-  await ensureCardFont();
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -418,7 +426,7 @@ function triggerDownload(blob, name) {
 
 /** Save a card PNG to downloads (the "Story image" button). */
 export async function downloadCard(s, size = 'post') {
-  triggerDownload(await makeCardBlob(s, size), `keep-them-out-${size}.png`);
+  triggerDownload(await makeCardBlob(s, size), `no-entry-${size}.png`);
 }
 
 /**

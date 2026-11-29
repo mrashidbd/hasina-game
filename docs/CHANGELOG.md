@@ -3,6 +3,45 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-11-28 (logo) — Logo C in the game; SW kto-v18
+- User picked **logo C** (green shield, red disc, "NO ENTRY!" ribbon, jail bars, rope border).
+  New `tools/build-logo.mjs` keys the magenta out of `art-src/logo/logo_c.jpg`, trims it and writes
+  `icons/logo.webp` (720 px) plus the app icons (`icon-192`, `icon-512`, `icon-maskable-512`,
+  `apple-touch-icon`) on the card's green gradient. `icons/icon.svg` removed (favicon is now the PNG).
+- Menu and quick-play screens show the logo image; the `<h1>` title stays for screen readers (`.sr`).
+- Share cards and the link preview draw the logo instead of the text title (`drawLogo` in
+  `js/share.js`; text title is the fallback until the image has loaded). `icons/og-image.jpg` rebuilt.
+- Checked headless only (menu at 390×780, post + story cards, link preview). Not committed, not live.
+
+## 2026-11-28 (later) — English only, mode renames, Catch 'Em first, sound plan
+- **Bangla removed** (user): `bn` strings, language button, Bangla digits, bundled Noto Sans Bengali
+  font and Bangla link-preview text are gone. `i18n.js` keeps one `en` table and `t()`/`fmt()`.
+- **Mode names:** "Rope 'Em!" → **Catch 'Em** (id still `lasso`), "Keep Them Out" → **Kick 'Em**
+  (id still `classic`). Catch 'Em is primary: first/gold button, default mode, default quick play.
+  Menu asks "How you wanna deal with the Awami goons?!". How-to lists Catch 'Em first.
+- **Game name: "No Entry!"** (user's pick): title, manifest, link-preview tags, share text, README
+  and CLAUDE.md headings renamed. Three logo options made in Flow (`art-src/logo/logo_a|b|c.jpg`,
+  magenta background); waiting for the user's pick before putting one in the menu, icons and
+  `icons/og-image.jpg`.
+- **`docs/PLAN-sound.md`:** free sound sources and 4 options (hybrid recommended); needs a choice.
+- `icons/og-image.jpg` regenerated in English. Still **not committed** (with the changes below).
+
+## 2026-11-28 — rope hand fix, max 2 of a kind, new jail, rope-snap penalty; SW kto-v17
+User feedback round (Claude did these directly: small, visual, iterated with headless screenshots).
+- **Hand/rope alignment:** the rope started at a fixed point near the hero's face. Now it starts at
+  the measured hand point of the current frame (`HEROES[id].hands`, `heroHand()`); checked for all
+  4 heroes, both directions, in zoomed screenshots.
+- **Max 2 of the same character** on the map at once, both modes (`CONFIG.spawn.maxSameType`,
+  `roomFor()`); packs, summons and splits obey it too. Saddam's pack is now 2. Tested: 30 forced
+  spawns → 2 each; a classic wave queued with 14 Saddams never showed more than 2.
+- **Jail** redrawn as a brick cell block with steel bars, padlock, hazard base and a popping
+  "JAIL n" sign; one face per character with ×N instead of repeated faces.
+- **Rope snap:** costs points (crook's points; 200 for Hasina) and the meter drains 3× faster after
+  0.8 s without a tap. 1-kick crooks still reel in on their own (unchanged).
+- **Pull effect:** one tap = one hand-over-hand frame, the hero rocks back, dust at the heels, rope
+  glows red when about to snap, fibres fly when it breaks.
+- Not done / to check: real-phone feel of the stricter rope; README updated.
+
 ## 2026-11-19 (release) — instant updates for returning players; SW kto-v16
 - User request: players who played before should get the new release at once. `sw.js` now
   installs and refreshes from the network (bypassing GitHub Pages' ~10 min browser cache), and

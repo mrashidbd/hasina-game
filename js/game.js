@@ -187,6 +187,44 @@ export class Game {
   }
 
   /** [id, weight] pairs of the tier 2/3 characters unlocked by wave n (CONFIG.waves). */
+  /** How many of this character are on the map or about to climb out. */
+  countOf(type) {
+    let n = 0;
+    for (const e of this.enemies) if (e.type === type) n++;
+    for (const w of this.warnings) if (w.type === type) n++;
+    return n;
+  }
+
+  /** True when one more of this character may appear (CONFIG.spawn.maxSameType; Hasina is unique anyway). */
+  roomFor(type) {
+    return CHARACTERS[type]?.tier === 1 || this.countOf(type) < CONFIG.spawn.maxSameType;
+  }
+
+  /**
+   * `type` if there is room for it, else another character from the current pool
+   * that still has room (so a wave keeps its size), else null (nothing may spawn now).
+   */
+  allowedType(type, pool = this.wavePool(this.wave)) {
+    if (this.roomFor(type)) return type;
+    const open = pool.filter(([k]) => this.roomFor(k));
+    return open.length ? weighted(open) : null;
+  }
+
+  /** A random entry of `kinds` that still has room, or null. */
+  pickAllowed(kinds) {
+    const open = kinds.filter((k) => this.roomFor(k));
+    return open.length ? open[Math.floor(Math.random() * open.length)] : null;
+  }
+
+  /** Telegraph the next queued intruder; if the map is full of every type, it waits in the queue. */
+  warnNext() {
+    const type = this.allowedType(this.queue[0]);
+    if (!type) return false;
+    this.queue.shift();
+    this.warn(type);
+    return true;
+  }
+
   wavePool(n) {
     const w = CONFIG.waves;
     return Object.entries(CHARACTERS)
@@ -264,6 +302,7 @@ export class Game {
    */
   spawn(type, at = null, primary = !at, emerge = true) {
     const def = CHARACTERS[type];
+    if (!this.roomFor(type)) return; // never more than maxSameType of one character
     const p = at || this.spawnPoint();
     if (!p) return;
     // On narrow screens a spawn can be clamped close to the border. Scale speed so the
@@ -475,7 +514,8 @@ export class Game {
       const y = e.y + (dy / d) * CONFIG.combat.splitterPush + (dx / d) * side;
       if (pointInPoly(BD, x, y)) continue;
       // Splitter children come out of the kicked character: no hole, no emerge.
-      this.spawn(kinds[Math.floor(Math.random() * kinds.length)], { x, y, tx: e.tx + (-dy / d) * side, ty: e.ty + (dx / d) * side }, false, false);
+      const kind = this.pickAllowed(kinds);
+      if (kind) this.spawn(kind, { x, y, tx: e.tx + (-dy / d) * side, ty: e.ty + (dx / d) * side }, false, false);
     }
   }
 
@@ -638,8 +678,8 @@ export class Game {
     } else if (this.queue.length) {
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
-        this.warn(this.queue.shift());
-        if (this.wave >= CONFIG.waves.doubleFromWave && this.queue.length && Math.random() < CONFIG.waves.doubleChance) this.warn(this.queue.shift());
+        this.warnNext();
+        if (this.wave >= CONFIG.waves.doubleFromWave && this.queue.length && Math.random() < CONFIG.waves.doubleChance) this.warnNext();
         this.spawnT = this.spawnInterval * rand(CONFIG.waves.jitterMin, CONFIG.waves.jitterMax);
       }
     } else if (!this.enemies.length && !this.warnings.length) {
@@ -690,7 +730,8 @@ export class Game {
           e.summonT = Math.max(CONFIG.spawn.summonMinInterval, e.def.summons.every - this.wave * CONFIG.spawn.summonSpeedupPerWave);
           const kinds = e.def.summons.types;
           const a = Math.random() * Math.PI * 2;
-          this.spawn(kinds[Math.floor(Math.random() * kinds.length)], {
+          const kind = this.pickAllowed(kinds);
+          if (kind) this.spawn(kind, {
             x: e.x + Math.cos(a) * CONFIG.spawn.summonSpread, y: e.y + Math.sin(a) * CONFIG.spawn.summonSpread, tx: e.tx + rand(-CONFIG.spawn.summonSpread, CONFIG.spawn.summonSpread), ty: e.ty + rand(-CONFIG.spawn.summonSpread, CONFIG.spawn.summonSpread),
           });
         }
