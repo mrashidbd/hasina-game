@@ -14,7 +14,8 @@ export default async ({ ev, sleep }) => {
     const { preloadImages } = await import('./js/assets.js');
     await new Promise((done) => { let n = 0; preloadImages(() => { if (++n >= 21) done(); }); setTimeout(done, 4000); });
     const { drawCard } = await import('./js/share.js');
-    const logo = new Image(); logo.src = 'icons/logo.webp'; await logo.decode(); // same URL share.js loads: cached
+    const logo = new Image(); logo.src = 'icons/logo.webp'; await logo.decode();
+    const studio = new Image(); studio.src = 'icons/studio-logo.webp'; await studio.decode(); // same URL share.js loads: cached
     await new Promise((r) => setTimeout(r, 300));
     const c = document.createElement('canvas');
     c.width = 1200; c.height = 630;

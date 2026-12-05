@@ -53,6 +53,15 @@ an extension point).
 - `js/audio.js`: `play(id, arg)` uses the decoded file from `SOUNDS[id].file` if loaded,
   otherwise the synth function named by `SOUNDS[id].synth`. `preloadSounds()` runs after
   the first user gesture (`unlockAudio`). `sfx.*` are thin wrappers around `play`.
+- A character may have several clips (`<id>.mp3`, `<id>-1.mp3` …: `OWN_CLIPS` in `sounds.js`). Roles come
+  from `def.clips` (Hasina): `taunt` lines loop in order while she is on the map (`playTaunt`, every
+  `CONFIG.audio.tauntGap` s, from `Game.updateEffects`); `defeat` plays through `playReact(id, arg, true)`
+  when she is kicked out / jailed and hushes the taunts.
+- Crook reactions: `playReact(id)` plays the character's own file (`assets/sfx/enemies/<id>`, 70%:
+  `CONFIG.audio.ownReactChance`) or a random file from the pool `assets/sfx/react/*` (`REACT_IDS` in
+  `sounds.js`, built from the manifest). Voices are at least `CONFIG.audio.reactGap` s apart; the synth
+  plays in between. Catch 'Em ids: `throw`, `cinch`, `pull`, `snap`, `jail`, `win`.
+- Files are generated with `tools/gen-sfx.mjs` from `tools/sfx/list.mjs` (ElevenLabs, key in `.env`).
 - `SOUNDS` ids: `enemy_<id>` (catch reaction, synth `catch` pitched by combo), `hero_<id>`
   (kick impact, synth `kick`), and the game sounds of `docs/prompts/sound-design.md` §3 (hit,
   miss, catch, combo, close, power, freeze, shield, wave, cleared, warn, boss, leak, over,
@@ -151,18 +160,22 @@ modes) / `updatePlay(dt)` (simulation), `nextWave()`, `spawn()`, `spawnPoint()`,
 ## Wave lifecycle (`game.js`)
 1. `start()` → `reset()` → `nextWave()`.
 2. `nextWave()` builds `this.queue` of character IDs:
-   - `count = 5 + floor(1.8·n)`
-   - pool = all tier>1 characters with `unlock ≤ n`, weights: `small1` = 10, other
+   - `count = 6 + floor(2.2·n)`
+   - pool = all tier>1 characters with `unlock ≤ n` (all `unlock: 1` since 2026-12-03: mixed from wave 1), weights: `small1` = 10, other
      tier 3 = `2 + 0.6n`, tier 2 = `1 + 0.35n` (`weighted()` picks).
    - If `isMainWave(n)` (every 3rd, every 2nd from 12), `MAIN_ID` is inserted mid-queue.
-   - `spawnInterval = max(0.3, 1.5·0.92^(n−1))`, `speedMul = min(2.1, 1 + 0.07(n−1))`.
-3. `update()` pops the queue every `spawnInterval·rand(0.7,1.3)`; from wave 6 a 20%
+   - `spawnInterval = max(0.26, 1.25·0.9^(n−1))`, `speedMul = min(2.3, 1.1 + 0.08(n−1))`.
+3. `update()` pops the queue every `spawnInterval·rand(0.7,1.3)`; from wave 3 a 30%
    chance of a second pop in the same tick. A pop calls `warn(type)`, which picks the
    spawn point immediately and stores `{type, p, t: WARN_TIME}` in `this.warnings`
    (drawn by `drawWarning`); after 0.7 s it becomes `spawn(type, p, true)`.
 4. When the queue is empty **and** no enemies **and** no pending warnings remain →
    `waveCleared()` adds bonuses and sets `breakT = 2.4` s; when it runs out →
    `afterBreak()` → `nextWave()`.
+5. Endings (`CONFIG.classic`): `breach()` of a tier 2/3 costs a heart (`lives`, 5); at 0 →
+   `gameOver('overrun', e)`. Hasina in → `gameOver('main', e)`. `catch()` of Hasina with
+   `stats.mains >= mainsToWin` (3) → `win()`: bonus, everyone flees, confetti, `summary().won`.
+   The banner of her last wave says "FINAL SHOWDOWN". `summary()` carries `won`, `reason`, `lives`.
 
 ## Spawning
 - `spawnPoint()`: pick a random point along `INDIA_EDGES` (length-weighted), push it

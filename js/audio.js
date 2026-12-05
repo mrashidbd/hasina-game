@@ -1,6 +1,6 @@
 // Tiny synthesized sound effects (no audio files needed unless the manifest
 // lists one) plus looping music tracks.
-import { SOUNDS } from './data/sounds.js';
+import { SOUNDS, REACT_IDS, OWN_CLIPS } from './data/sounds.js';
 import { ASSET_FILES } from './data/asset-manifest.js';
 import { CONFIG } from './config.js';
 
@@ -135,6 +135,61 @@ export function play(id, arg) {
   if (fn) {
     try { fn(arg); } catch { /* ignore */ }
   }
+}
+
+let reactAt = -1e9; // ctx time of the last voiced reaction
+let lastReact = null;
+const lastOwn = {}; // character sound id -> clip played last (no immediate repeats)
+
+/** A random loaded clip of the character's own (see OWN_CLIPS), or null. */
+function ownClip(id) {
+  const loaded = (OWN_CLIPS[id] || [id]).filter((c) => buffers.has(c)); // also a single clip id (`clips.defeat`)
+  if (!loaded.length) return null;
+  const fresh = loaded.filter((c) => c !== lastOwn[id]);
+  const pick = (fresh.length ? fresh : loaded)[Math.floor(Math.random() * (fresh.length || loaded.length))];
+  lastOwn[id] = pick;
+  return pick;
+}
+
+let tauntAt = -1e9; // ctx time the last taunt line started
+let tauntI = 0;
+/**
+ * The next of a character's taunt lines, in order, at most one every CONFIG.audio.tauntGap s.
+ * Called every frame while she is on the map, so the lines keep coming with a short pause.
+ */
+export function playTaunt(ids) {
+  if (muted || !ctx || ctx.currentTime - tauntAt < CONFIG.audio.tauntGap) return;
+  const loaded = ids.filter((c) => buffers.has(c));
+  if (!loaded.length) return;
+  tauntAt = ctx.currentTime;
+  play(loaded[tauntI++ % loaded.length]);
+}
+/** The defeat line cuts the taunts off for a moment (it must not be talked over). */
+export function hushTaunts() { if (ctx) tauntAt = ctx.currentTime; }
+
+/**
+ * A crook's reaction when kicked or jailed: one of the character's own clips when it has any
+ * (assets/sfx/enemies/<id>…), else a random one from the shared pool (assets/sfx/react/).
+ * Voices are spaced out (CONFIG.audio.reactGap); in between, and when no file is loaded,
+ * the synth plays so a busy screen doesn't turn into a shouting match.
+ * `always` (Hasina): her own clip plays every time, whatever the gap.
+ */
+export function playReact(id, arg, always = false) {
+  if (muted || !ctx) return;
+  const quiet = !always && ctx.currentTime - reactAt < CONFIG.audio.reactGap;
+  if (!quiet && (always || Math.random() < CONFIG.audio.ownReactChance)) {
+    const clip = ownClip(id);
+    if (clip) { reactAt = ctx.currentTime; if (always) hushTaunts(); return play(clip, arg); }
+  }
+  const pool = REACT_IDS.filter((r) => buffers.has(r) && (r !== lastReact || REACT_IDS.length === 1));
+  if (!pool.length || quiet) {
+    const fn = SYNTH[SOUNDS[id]?.synth || 'catch'];
+    try { if (fn) fn(arg); } catch { /* ignore */ }
+    return;
+  }
+  lastReact = pool[Math.floor(Math.random() * pool.length)];
+  reactAt = ctx.currentTime;
+  play(lastReact, arg);
 }
 
 export const sfx = {

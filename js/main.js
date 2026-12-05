@@ -48,10 +48,8 @@ function onHud(g) {
   const left = `${Math.round(g.comboLeft() * 100)}%`;
   if (lastHud.comboBar !== left) { lastHud.comboBar = left; hud.comboBar.style.width = left; }
   setText(hud.shield, 'shield', '🛡️'.repeat(g.shield));
-  if (g instanceof LassoGame) {
-    setText(hud.locked, 'locked', fmt(g.locked));
-    setText(hud.lives, 'lives', '❤️'.repeat(g.lives) + '🖤'.repeat(g.maxLives - g.lives));
-  }
+  if (g instanceof LassoGame) setText(hud.locked, 'locked', fmt(g.locked));
+  setText(hud.lives, 'lives', '❤️'.repeat(Math.max(0, g.lives)) + '🖤'.repeat(g.maxLives - Math.max(0, g.lives)));
   if (g.mode === 'playing') {
     playMusic(g.enemies.some((e) => e.def.tier === 1) ? 'boss' : 'game');
   }
@@ -142,12 +140,13 @@ function renderOver() {
       ['sLives', '❤️'.repeat(s.lives) || fmt(0)], ['sBest', fmt(lastBest)],
     ].map(([k, v]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
   } else {
-    title.textContent = t('overClassic');
-    title.classList.add('bad');
-    $('overReason').textContent = t('breachReason', { who, wave: s.wave });
+    title.textContent = s.won ? t('kWinTitle') : s.reason === 'overrun' ? t('kOverrunTitle') : t('overClassic');
+    title.classList.add(s.won ? 'good' : 'bad');
+    $('overReason').textContent = s.won ? t('kWinReason', { n: s.mains })
+      : s.reason === 'overrun' ? t('kOverrunReason', { wave: s.wave }) : t('breachReason', { who, wave: s.wave });
     $('overStats').innerHTML = [
       ['sCaught', fmt(s.caught)], ['sMain', fmt(s.mains)],
-      ['sCombo', fmt(s.bestCombo)], ['sBest', fmt(lastBest)],
+      ['sLives', '❤️'.repeat(Math.max(0, s.lives)) || fmt(0)], ['sBest', fmt(lastBest)],
     ].map(([k, v]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
   }
   scheduleCardPreview();
@@ -335,7 +334,7 @@ function applyLang() {
       const face = spr ? `<img src="${spr.src}" alt="">` : c.emoji;
       const style = spr ? '' : ` style="background:${c.color}"`;
       return `<div class="row"><span class="face"${style}>${face}</span>
-      <span class="nm">${t(`char.${k}`)}<small>${t(`trait.${k}`)} · ${c.hp > 1 ? t('taps', { n: `${fmt(c.hp)}+` }) : t('tap1')}${c.unlock ? ` · ${t('fromWave', { n: c.unlock })}` : ''}</small></span>
+      <span class="nm">${t(`char.${k}`)}<small>${t(`trait.${k}`)} · ${c.hp > 1 ? t('taps', { n: `${fmt(c.hp)}+` }) : t('tap1')}${c.unlock > 1 ? ` · ${t('fromWave', { n: c.unlock })}` : ''}</small></span>
       <b>${fmt(c.points)} <small>${t('pts')}</small></b></div>`;
     }).join('');
     return `<div class="tier t${tier}"><div class="tierHead"><span>${t(`tier${tier}`)}</span><em>${note}</em></div>${rows}</div>`;

@@ -7,7 +7,7 @@ import { Game, rand, clamp, weighted, EMOJI_FONT, easeOutBack, easeOutCubic } fr
 import { BD, INDIA, DHAKA, pointInPoly, distToPoly } from './map.js';
 import { CHARACTERS, MAIN_ID } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
-import { sfx, play } from './audio.js';
+import { sfx, play, playReact } from './audio.js';
 import { t as tr, fmt } from './i18n.js';
 import { CONFIG } from './config.js';
 import { getSprite, getFrame, getFrameAt, hasAsset, hasPose } from './assets.js';
@@ -350,7 +350,7 @@ export class LassoGame extends Game {
     };
     if (Math.abs(target.x - this.hx) > 1e-4) this.heroFacing = target.x < this.hx ? -1 : 1;
     this.stats.taps++; this.waveStats.taps++;
-    play('tap');
+    play('throw');
   }
 
   /** The loop lands: rope the nearest catchable character inside it. */
@@ -390,7 +390,7 @@ export class LassoGame extends Game {
     best.near = Infinity;
     best.hitFlash = CONFIG.combat.hitFlashTime;
     Object.assign(r, { phase: 'reel', target: best, cx: best.x, cy: best.y, auto: best.hp <= 1, tug: L.reelStart, autoT: 0, cinch: 0, twang: 0.6, yank: 1, pulls: 0, idle: 0 });
-    sfx.hit();
+    play('cinch');
     this.burst(best.x, best.y, '#c9a26b', 10);
     this.quip(best); // "Not again!" as the loop lands (CONFIG.fun)
   }
@@ -461,7 +461,7 @@ export class LassoGame extends Game {
     this.shake = Math.max(this.shake, 0.2);
     navigator.vibrate?.(60);
     this.combo = 0;
-    play('leak');
+    play('snap');
     this.rope.phase = 'back';
     this.rope.target = null;
   }
@@ -482,7 +482,7 @@ export class LassoGame extends Game {
     this.score += pts;
     this.floater(this.sx(e.x), this.sy(e.y) - 24, `+${fmt(pts)}`, mult > 1 ? '#ffe15a' : '#ffffff', isMain ? 1.6 : 1);
     this.burst(e.x, e.y, e.def.color, isMain ? 40 : 14);
-    play(e.def.sound || 'catch', this.combo);
+    playReact(e.def.clips?.defeat || e.def.sound || 'catch', this.combo, isMain);
     play(HEROES[this.hero]?.sound || 'kick');
     if (mult > oldMult) sfx.combo();
     if (isMain) { this.shake = 0.4; navigator.vibrate?.([40, 30, 40]); }
@@ -513,7 +513,7 @@ export class LassoGame extends Game {
       this.locked++;
       this.stats.caught++;
       this.burst(DHAKA[0], DHAKA[1], '#9aa0a6', 12); // dust as it hits the cell
-      sfx.hit();
+      play('jail');
       this.jailShakeT = FX.jailShake;
       this.jailPopT = FX.jailPop;
       if (this.locked % L.levelEvery === 0) { // level up: banner, faster spawn rate
@@ -540,7 +540,7 @@ export class LassoGame extends Game {
       this.burst(DHAKA[0] + Math.cos(a) * L.gotInRadius, DHAKA[1] + Math.sin(a) * L.gotInRadius, confetti[i], 26);
     }
     this.hooks.onBanner?.(tr('lWinTitle'));
-    sfx.cleared();
+    play('win');
     this.mode = 'over';
     setTimeout(() => this.hooks.onGameOver?.(this.summary()), 1600);
   }
@@ -585,7 +585,7 @@ export class LassoGame extends Game {
         r.idle = 0;
         this.burst(this.hx, this.hy + 0.06, '#c9b08a', 3); // heels dig in
         this.ripple(px, py);
-        sfx.hit();
+        play('pull');
       }
       return;
     }

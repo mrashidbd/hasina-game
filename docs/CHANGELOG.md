@@ -3,6 +3,60 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-01 — Sound: ElevenLabs generator + crook reaction pool (test batch)
+- `tools/gen-sfx.mjs` + `tools/sfx/list.mjs`: generates sounds with the ElevenLabs API (key
+  `ELEVENLABS_API` in the git-ignored `.env`), raw to `art-src/sfx/`, ffmpeg trim/mono/normalise to
+  `assets/sfx/<out>.mp3`. Spoken lines use stock voices and `eleven_v3` (Bengali); never cloned voices.
+- Test batch of 4: `react/ouch1`, `react/orebaba`, `react/mafkoira`, `enemies/quader` (crow).
+  **Nobody has listened to them yet** (Claude can't hear); the user decides keep/redo.
+- Engine: any file in `assets/sfx/react/` joins a random reaction pool (`REACT_IDS`, `playReact`
+  in `js/audio.js`); a character's own `assets/sfx/enemies/<id>` file wins 70% of the time;
+  voices are at least `CONFIG.audio.reactGap` apart, synth in between.
+- The account is on the **free tier** now (about 700 credits): free-tier audio needs an
+  ElevenLabs credit and is not for commercial use. Not committed.
+
+## 2026-12-05 — Reaction pool trimmed; Hasina's lines by role
+- User: six Bangla reaction lines "don't go with the vibe" → removed `sorry`, `arasumna`, `chairaden`,
+  `omago`, `orebaba`, `mafkoira` (files and `tools/sfx/list.mjs` entries). Pool is now 6:
+  `ouch1`, `ouch2`, `oof`, `aah`, `waa`, `bachao`.
+- Hasina (user): clips 1–3 are taunts that loop in order while she is on the map, one every
+  `CONFIG.audio.tauntGap` (2.2 s); clip 4 plays when she is finally kicked out (Kick 'Em) or jailed
+  (Catch 'Em). `CHARACTERS.hasina.clips = { taunt: [...], defeat }`, `playTaunt` / `hushTaunts` in
+  `js/audio.js`, called from `Game.updateEffects`. `playVoice` removed.
+- Checked headless by logging which buffers start; not heard by anyone in game. Not committed.
+
+## 2026-12-03 — Manual clips, mixed line-up, harder Kick 'Em with endings, studio credit; SW kto-v20
+- **User's clips** (`manual_sounds/*.wav`, kept untracked): 4 for Hasina → `assets/sfx/enemies/hasina-1..4.mp3`,
+  1 for Shamim Osman → `shamim.mp3` (mono, trimmed, peak −1 dB). Characters can now have several clips
+  (`OWN_CLIPS`); a random Hasina clip plays when she appears and when she is kicked out / jailed.
+- **Mixed from the start** (user): every character has `unlock: 1`, so small and senior leaders
+  come together from wave/level 1 in both modes (about 20% seniors at the start).
+- **Kick 'Em harder:** more intruders (6 + 2.2n), faster spawns (1.25 s × 0.9ⁿ), faster walk
+  (1.1 + 0.08n), double spawns from wave 3 (30%).
+- **Kick 'Em endings** (`CONFIG.classic`): 5 hearts, a crook getting in costs one, 0 = "OVERRUN!";
+  kicking Hasina out 3 times = win ("SHE GAVE UP!", +1,000 and +200 per heart, confetti, everyone
+  flees). Her third wave is announced as "FINAL SHOWDOWN". Hasina every 2nd wave from wave 12 no
+  longer matters (the run ends at wave 9 at the latest for a winner).
+- **"Caught Studio Bangla presents"**: studio logo (`icons/studio-logo.webp`, from the user's
+  `E:\Caught Studio Bangla\Season-1\Caught-Studio-Logo.png`) + line on the menu and quick-play
+  screens, logo badge on share cards, badge + line on the link preview.
+- Checked headless (both modes start, mix, overrun, win, screens). Balance not play-tested by a
+  human; nobody has heard the clips in game. Not committed.
+
+## 2026-12-01 (later) — Full first sound set
+- User approved the test batch. Then 12 crook reactions (6 removed 2026-12-05) in `assets/sfx/react/` (5 wordless, 7 Bangla
+  lines), Quader's crow, and 8 game effects in `assets/sfx/game/`: new ids `throw`, `cinch`, `pull`,
+  `snap`, `jail`, `win` (hooked into `js/lasso.js`; synth fallbacks in `sounds.js`) plus `hit`, `over`.
+  312 KB in total. Credits in `assets/sfx/CREDITS.md`.
+- Only the 4 test sounds have been heard by the user; the rest are unheard. Not committed.
+- Still synth: miss, catch, combo, close, power, freeze, shield, wave, cleared, warn, boss, leak,
+  record, tap, pop; hero shouts; music. Hasina and other character clips: the user prepares them.
+
+## 2026-11-30 — Logo text red; SW kto-v19
+- User asked for red "NO ENTRY!" letters. `tools/build-logo.mjs` now recolours the yellow letters to
+  flag red before keying (flood fill from pure-yellow seeds inside the ribbon area; the rope stays
+  gold). Logo, app icons and `icons/og-image.jpg` rebuilt. Source render in `art-src/` is unchanged.
+
 ## 2026-11-28 (logo) — Logo C in the game; SW kto-v18
 - User picked **logo C** (green shield, red disc, "NO ENTRY!" ribbon, jail bars, rope border).
   New `tools/build-logo.mjs` keys the magenta out of `art-src/logo/logo_c.jpg`, trims it and writes

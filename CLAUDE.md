@@ -10,7 +10,8 @@ static PWA. Two modes: **Catch 'Em** (primary; internal id `lasso`, formerly "Ro
 game is named **No Entry!** (logo: `icons/logo.webp`). A simplified map of Bangladesh is in the centre of the screen; intruders
 spawn on the India side of the border and walk toward Dhaka. The player taps them
 before they cross. The tier-1 character (Hasina) getting in ends the game; tier 2/3
-characters getting in cost points.
+characters getting in cost points and a heart (Kick 'Em: 5 hearts; kick Hasina out 3 times to win).
+The menu says "Caught Studio Bangla presents" (the user's studio; logo `icons/studio-logo.webp`).
 
 - Player-facing overview, game rules, point tables: `README.md`
 - Engine internals, data flow, coordinate system, tuning knobs: `docs/ARCHITECTURE.md`
@@ -67,6 +68,7 @@ Application → "Update on reload", otherwise you may see the cached old version
 | `js/share.js` | Share loop: `drawCard` (share cards + link preview), `rankOf`, `headline`, `shareResult`, challenge / WhatsApp / Facebook URLs. Tunables `CONFIG.share` |
 | `tools/build-frames.mjs` | Art v3: Flow clips/sheets in `art-src/enemies/<id>/` (green) and `art-src/heroes/<id>/` (magenta) → `assets/<kind>/<id>/<anim>-strip.webp` animation strips + 384 px PNG stills. `URL=about:blank node tools/cdp.mjs tools/build-frames.mjs` (env `ONLY=ids`), then `node tools/build-assets.mjs` |
 | `tools/build-logo.mjs` | Logo + app icons from `art-src/logo/logo_c.jpg` (magenta keyed) → `icons/logo.webp`, `icons/icon-*.png`, `apple-touch-icon.png`: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs` |
+| `tools/gen-sfx.mjs`, `tools/sfx/list.mjs` | Sound generation with ElevenLabs (key in git-ignored `.env`): list → `art-src/sfx/` raw → `assets/sfx/<out>.mp3`. Files in `assets/sfx/react/` form the random crook-reaction pool (`playReact`). Then `node tools/build-assets.mjs` |
 | `tools/og-image.mjs` | Renders `icons/og-image.jpg` (link preview) with `drawCard`: `node tools/cdp.mjs tools/og-image.mjs` |
 | `js/perks.js` | `BASE_MODS`: per-run modifiers copied to `game.mods` (the upgrade screen was removed 2026-11-12) |
 | `js/map.js` | Projection, projected map shapes (`BD`, `INDIA_EDGES`, neighbours, islands), labels, geometry helpers. Built from `js/data/map-bd.js` |

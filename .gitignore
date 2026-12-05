@@ -2,3 +2,5 @@ node_modules/
 .DS_Store
 art-src/
 assets/ref_image/
+.env
+manual_sounds/

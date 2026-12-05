@@ -37,18 +37,18 @@ export const CONFIG = {
     targetInset: 0.05, // map units, border target sits this far inside the border
   },
   waves: {
-    countBase: 5, // count, base intruders per wave (count = base + floor(perWave·n))
-    countPerWave: 1.8, // count per wave, added per wave number
-    intervalBase: 1.5, // s, base spawn interval (interval = base·decay^(n−1))
-    intervalDecay: 0.92, // multiplier, spawn interval decay per wave
-    intervalMin: 0.3, // s, minimum spawn interval
+    countBase: 6, // count, base intruders per wave (count = base + floor(perWave·n))
+    countPerWave: 2.2, // count per wave, added per wave number
+    intervalBase: 1.25, // s, base spawn interval (interval = base·decay^(n−1))
+    intervalDecay: 0.9, // multiplier, spawn interval decay per wave
+    intervalMin: 0.26, // s, minimum spawn interval
     jitterMin: 0.7, // multiplier, lower spawn interval jitter
     jitterMax: 1.3, // multiplier, upper spawn interval jitter
-    speedBase: 1, // multiplier, base speed multiplier (speedMul = base + perWave·(n−1))
-    speedPerWave: 0.07, // multiplier per wave, speed growth per wave
-    speedMax: 2.1, // multiplier, maximum speed multiplier
-    doubleFromWave: 6, // wave, double spawns start from this wave
-    doubleChance: 0.2, // probability, chance of a second spawn in the same tick
+    speedBase: 1.1, // multiplier, base speed multiplier (speedMul = base + perWave·(n−1))
+    speedPerWave: 0.08, // multiplier per wave, speed growth per wave
+    speedMax: 2.3, // multiplier, maximum speed multiplier
+    doubleFromWave: 3, // wave, double spawns start from this wave
+    doubleChance: 0.3, // probability, chance of a second spawn in the same tick
     firstSpawnDelay: 1.2, // s, delay before the first spawn of a wave
     breakTime: 2.4, // s, break between waves
     poolBackbone: { nazmul: 4, zakir: 4, momotaz: 2 }, // id -> fixed weight, still subject to unlock
@@ -61,6 +61,14 @@ export const CONFIG = {
     mainFromWave: 12, // wave, from this wave the main target comes more often
     mainEveryLate: 2, // waves, main target every Nth wave from mainFromWave
     mainHpPerAppearance: 5, // hp, extra main-target hp per appearance
+  },
+  // Kick 'Em (classic) run rules: how it is lost and won.
+  classic: {
+    lives: 5, // hearts; every senior/small leader that gets in costs one, 0 = overrun
+    mainsToWin: 3, // kick Hasina out this many times and she gives up: you win
+    winBonus: 1000, // points for winning
+    winPerLife: 200, // points per heart left when you win
+    winMinRank: 4, // a win is at least this share rank
   },
   scoring: {
     comboWindow: 1.5, // s, window between catches to keep a combo
@@ -135,6 +143,9 @@ export const CONFIG = {
   audio: {
     musicVolume: 0.35, // volume, music track volume
     sfxVolume: 1, // volume, multiplier on file-playback volume
+    tauntGap: 2.2, // s between the starts of two taunt lines of a character with `clips.taunt` (Hasina)
+    reactGap: 0.9, // s, minimum time between two voiced crook reactions (synth in between)
+    ownReactChance: 0.7, // 0–1, how often a character with its own sound uses it instead of the pool
   },
   // "Rope 'Em!" mode (js/lasso.js). Map units: 1 ≈ 100 km. See docs/PLAN-lasso.md.
   lasso: {

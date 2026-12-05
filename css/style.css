@@ -30,6 +30,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 #hud .stat { display: flex; flex-direction: column; line-height: 1.05; min-width: 56px; }
 #hud .stat small { font-size: 10px; letter-spacing: .12em; opacity: .7; }
 #hud .stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
+#hud #lives { white-space: nowrap; font-size: 15px; line-height: 22px; letter-spacing: -1px; } /* 5 hearts must fit on one line */
 #hud .mid { flex: 1; display: flex; flex-direction: column; align-items: center; font-weight: 700; font-size: 14px; }
 #combo { color: #ffe15a; text-shadow: 0 1px 3px #000; min-height: 18px; }
 #shield { font-size: 14px; min-height: 18px; }
@@ -69,6 +70,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 }
 .panel.scroll { overflow-y: auto; text-align: left; }
 .logo { font-size: 52px; line-height: 1; }
+/* "Caught Studio Bangla presents": the studio logo has black letters, so it gets a white rim on the dark panel. */
+.presents { margin: -6px 0 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.presents img { width: 64px; height: auto; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
 /* The logo carries the game name; the h1 stays for screen readers. */
 .logoImg { display: block; width: min(250px, 62%); height: auto; margin: -6px auto -2px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -146,6 +151,8 @@ kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 5px; fon
   .panel { padding: 16px; gap: 7px; }
   .logo { font-size: 36px; }
   .logoImg { width: min(150px, 40%); }
+  .presents { flex-direction: row; justify-content: center; gap: 8px; font-size: 10px; }
+  .presents img { width: 34px; }
   .panel button { padding: 10px; }
   .bigscore { font-size: 42px; }
   .headline { font-size: 18px; }

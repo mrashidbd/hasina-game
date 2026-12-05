@@ -1,4 +1,8 @@
-# Sound plan (proposed 2026-11-28, waiting for the user's choice)
+# Sound plan (proposed 2026-11-28; hybrid with ElevenLabs started 2026-12-01)
+
+**Status 2026-12-01:** `tools/gen-sfx.mjs` + `tools/sfx/list.mjs` generate with ElevenLabs; 6 crook
+reactions, Quader's crow and 8 game effects exist. Left: the other game sounds, hero shouts, music,
+and the character clips the user prepares by hand.
 
 Today every sound is a WebAudio beep from `js/audio.js`. The engine can already play files:
 drop `assets/sfx/<group>/<name>.mp3` (or `.ogg`) in, run `node tools/build-assets.mjs`, and that

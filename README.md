@@ -42,7 +42,7 @@ When you ship changes, bump `VERSION` in `sw.js` so installed players get the up
 | `js/assets.js` | Sprite loading with emoji fallback |
 | `js/perks.js` | Per-run modifiers (`BASE_MODS`) |
 | `js/game.js` | Game engine: waves, spawning, movement, input, scoring, rendering |
-| `js/audio.js` | Synthesized sound effects (WebAudio, no files) |
+| `js/audio.js` | Sound: plays files from `assets/sfx/` when present, synthesized WebAudio fallback otherwise; random crook reactions (`assets/sfx/react/`) |
 | `js/i18n.js` | All UI text (English only) |
 | `js/main.js` | UI wiring, high score (localStorage), share, install prompt, SW registration |
 | `sw.js` / `manifest.webmanifest` / `icons/` | PWA: offline cache, install metadata, icons |
@@ -77,31 +77,31 @@ are in `js/i18n.js` under `char`. Art and sound prompts per character are in
 | Tier | Who | If they get in |
 |---|---|---|
 | **1. Main target** | Hasina | **Game over.** A 🛡️ shield, if you have one, throws her back to where she started instead |
-| **2. Senior leaders** | 5 characters | **−200 points** (score never drops below 0) |
-| **3. Small leaders** | 11 characters | **−50 points** |
+| **2. Senior leaders** | 5 characters | **−200 points** (score never drops below 0) and **−1 ❤️** |
+| **3. Small leaders** | 11 characters | **−50 points** and **−1 ❤️** |
 
 | ID | Name | Tier | Kicks | Points | From wave | Behaviour |
 |---|---|---|---|---|---|---|
-| `hasina` | Hasina | 1 | 15 (+5 each time she returns) | 500 | every 3rd wave, every 2nd from wave 12 | Slow, gold aura, calls in helpers, always drops a power-up |
-| `nanok` | Nanok | 2 | 3 | 50 | 2 | Heavy |
-| `taposh` | Taposh | 2 | 2 | 60 | 4 | Jumps sideways when kicked |
-| `quader` | Obaidul Quader | 2 | 4 | 80 | 5 | Keeps calling in small leaders |
-| `arafat` | Arafat | 2 | 2 | 70 | 6 | Flickers in and out of view |
-| `shamim` | Samim Osman | 2 | 7 | 120 | 7 | Very tough, very slow |
+| `hasina` | Hasina | 1 | 15 (+5 each time she returns) | 500 | every 3rd wave; kicked out 3 times = you win | Slow, gold aura, calls in helpers, always drops a power-up |
+| `nanok` | Nanok | 2 | 3 | 50 | 1 | Heavy |
+| `taposh` | Taposh | 2 | 2 | 60 | 1 | Jumps sideways when kicked |
+| `quader` | Obaidul Quader | 2 | 4 | 80 | 1 | Keeps calling in small leaders |
+| `arafat` | Arafat | 2 | 2 | 70 | 1 | Flickers in and out of view |
+| `shamim` | Samim Osman | 2 | 7 | 120 | 1 | Very tough, very slow |
 | `nazmul` | Siddique Nazmul | 3 | 1 | 10 | 1 | Basic |
 | `zakir` | Zakir | 3 | 1 | 10 | 1 | Basic |
-| `momotaz` | Momotaz | 3 | 1 | 12 | 2 | Basic |
-| `inan` | Inan | 3 | 1 | 20 | 2 | Fast, zig-zags |
-| `shohag` | Shohag | 3 | 1 | 20 | 3 | Fast, zig-zags |
-| `saddam` | Saddam | 3 | 1 | 8 | 3 | Comes in packs of 3 |
-| `murad` | Murad | 3 | 1 | 22 | 4 | Fastest, zig-zags |
-| `ferdous` | Ferdous | 3 | 1 | 25 | 4 | Fades in and out of view |
-| `mahi` | Mahiya Mahi | 3 | 1 | 25 | 5 | Fades in and out of view |
-| `somrat` | Somrat | 3 | 1 | 15 | 5 | Splits into two basic leaders when kicked (not when swept) |
-| `riyaz` | Riyaz | 3 | 1 | 15 | 6 | Splits into two basic leaders when kicked (not when swept) |
+| `momotaz` | Momotaz | 3 | 1 | 12 | 1 | Basic |
+| `inan` | Inan | 3 | 1 | 20 | 1 | Fast, zig-zags |
+| `shohag` | Shohag | 3 | 1 | 20 | 1 | Fast, zig-zags |
+| `saddam` | Saddam | 3 | 1 | 8 | 1 | Comes in packs of 3 |
+| `murad` | Murad | 3 | 1 | 22 | 1 | Fastest, zig-zags |
+| `ferdous` | Ferdous | 3 | 1 | 25 | 1 | Fades in and out of view |
+| `mahi` | Mahiya Mahi | 3 | 1 | 25 | 1 | Fades in and out of view |
+| `somrat` | Somrat | 3 | 1 | 15 | 1 | Splits into two basic leaders when kicked (not when swept) |
+| `riyaz` | Riyaz | 3 | 1 | 15 | 1 | Splits into two basic leaders when kicked (not when swept) |
 
 To add a character, copy an entry in `CHARACTERS`, give it a new ID, and add its name and trait
-to both languages in `i18n.js`. It joins the wave mix from its `unlock` wave and automatically
+to both languages in `i18n.js`. It joins the wave mix from its `unlock` wave (all are 1 now: everyone is in the mix from the start) and automatically
 gets art/sound slots (`assets/enemies/<id>/…`, `assets/sfx/enemies/<id>.mp3`).
 
 ## Point system
@@ -121,11 +121,12 @@ High score and best wave are saved on the device (also when you quit a run from 
 and how many points that cost.
 
 ## Difficulty curve
-- Intruders per wave: `5 + 1.8 × wave`
-- Spawn interval: `1.5 s × 0.92^(wave−1)`, minimum 0.3 s. From wave 6 there's a 20% chance of a double spawn.
-- Speed multiplier: `1 + 0.07 × (wave−1)`, capped at ×2.1
+- Intruders per wave: `6 + 2.2 × wave`, small and senior leaders mixed from wave 1 (about 1 in 5 is a senior at the start)
+- Spawn interval: `1.25 s × 0.9^(wave−1)`, minimum 0.26 s. From wave 3 there's a 30% chance of a double spawn.
+- Speed multiplier: `1.1 + 0.08 × (wave−1)`, capped at ×2.3
 - Wave mix: the basic leaders are the backbone (fixed weights: Nazmul 4, Zakir 4, Momotaz 2). Every other small leader has weight `1 + 0.3 × wave`, every senior leader `0.8 + 0.28 × wave` (`CONFIG.waves`).
-- Hasina appears every 3rd wave (every 2nd from wave 12) with 5 more HP each time.
+- Hasina appears every 3rd wave with 5 more HP each time.
+- **Ending:** you have 5 ❤️. Each senior/small leader that gets in costs one (plus points); at 0 the border falls ("OVERRUN!"). Hasina getting in is still instant game over. **Kick Hasina out 3 times and she gives up: you win** (+1,000, +200 per ❤️ left). Values: `CONFIG.classic`.
 
 ## Catch 'Em mode 🪢
 A second mode, picked on the menu (code: `js/lasso.js`, numbers: `CONFIG.lasso`, design:

@@ -15,6 +15,34 @@ window.logoKeyed = async (src) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
   const d = ctx.getImageData(0, 0, w, h), p = d.data;
+  // Recolour the yellow "NO ENTRY!" letters to flag red (user, 2026-11-30): flood from pure-yellow
+  // seeds through yellowish pixels. The letters' dark outline keeps the fill off the golden rope.
+  const hsv = (r, g, b) => {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn;
+    let hh = 0;
+    if (dl) hh = mx === r ? ((g - b) / dl + 6) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4;
+    return [hh * 60, mx ? dl / mx : 0, mx / 255];
+  };
+  const mask = new Uint8Array(w * h), stack = [];
+  const B = { x0: w * 0.14, x1: w * 0.88, y0: h * 0.40, y1: h * 0.64 }; // the ribbon's text area
+  for (let y = B.y0 | 0; y < B.y1; y++) for (let x = B.x0 | 0; x < B.x1; x++) {
+    const i = (y * w + x) * 4, [hu, sa, va] = hsv(p[i], p[i + 1], p[i + 2]);
+    if (hu > 50 && hu < 64 && sa > 0.75 && va > 0.85) { mask[y * w + x] = 1; stack.push(y * w + x); }
+  }
+  while (stack.length) {
+    const k = stack.pop(), x = k % w, y = (k / w) | 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < B.x0 || nx >= B.x1 || ny < B.y0 || ny >= B.y1 || mask[ny * w + nx]) continue;
+      const i = (ny * w + nx) * 4, [hu, sa] = hsv(p[i], p[i + 1], p[i + 2]);
+      if (hu > 30 && hu < 70 && sa > 0.3) { mask[ny * w + nx] = 1; stack.push(ny * w + nx); }
+    }
+  }
+  for (let k = 0; k < mask.length; k++) {
+    if (!mask[k]) continue;
+    const i = k * 4, [, sa, va] = hsv(p[i], p[i + 1], p[i + 2]);
+    const v = va * 0.93 * 255, lo = v * (1 - sa);            // hue 355: flag red
+    p[i] = v; p[i + 1] = lo; p[i + 2] = lo + (v - lo) * 0.085;
+  }
   // Wider thresholds than the sprite keyer: the flag-red disc has some blue in it and must stay solid.
   const LO = 60, HI = 130;
   let x0 = w, y0 = h, x1 = 0, y1 = 0;

@@ -30,12 +30,15 @@ export function rankOf(s) {
   let rank = 0;
   for (const th of thresholds) if (n >= th) rank++;
   if (lasso && s.won) rank = Math.max(rank, CONFIG.share.lassoWinMinRank); // a win is at least rank 4
+  if (!lasso && s.won) rank = Math.max(rank, CONFIG.classic.winMinRank);
   return Math.min(rank, thresholds.length);
 }
 
 /** The funny one-liner for a run: classic leads with what the player did. */
 export function headline(s) {
   if (s?.mode === 'lasso') return s.won ? t('hlLassoWin') : t('hlLasso', { n: s.locked || 0 });
+  if (s?.won) return t('hlClassicWin', { n: s.mains });
+  if (s?.reason === 'overrun' && !s.mains) return t('hlClassicOverrun', { n: s.caught || 0 });
   return s?.mains > 0 ? t('hlClassic', { tries: s.mainTries || s.mains, n: s.mains }) : t('hlClassic0');
 }
 
@@ -219,6 +222,8 @@ function drawKicker(ctx, cx, baseline, size) {
 // The game logo (icons/logo.webp). Cards fall back to the text title until it has loaded.
 const LOGO = typeof Image === 'undefined' ? null : new Image();
 if (LOGO) LOGO.src = 'icons/logo.webp';
+const STUDIO = typeof Image === 'undefined' ? null : new Image();
+if (STUDIO) STUDIO.src = 'icons/studio-logo.webp';
 const logoReady = () => !!(LOGO && LOGO.complete && LOGO.naturalWidth);
 
 /** Logo of height `hgt`, centred on cx with its top at `top`. */
@@ -227,6 +232,23 @@ function drawLogo(ctx, cx, top, hgt) {
   shadow(ctx, hgt * 0.08);
   ctx.drawImage(LOGO, cx - wid / 2, top, wid, hgt);
   unshadow(ctx);
+}
+
+/** The studio logo on a white disc, bottom-left; link previews have room for the "presents" line too. */
+function drawStudio(ctx, w, h, u, portrait) {
+  if (!STUDIO || !STUDIO.complete || !STUDIO.naturalWidth) return;
+  const r = u * 0.062, x = u * 0.05 + r, y = h - u * 0.05 - r;
+  ctx.fillStyle = '#fff';
+  shadow(ctx, r * 0.3);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  unshadow(ctx);
+  const lw = r * 1.75, lh = lw * STUDIO.naturalHeight / STUDIO.naturalWidth;
+  ctx.drawImage(STUDIO, x - lw / 2, y - lh / 2, lw, lh);
+  if (portrait) return;
+  ctx.font = font(800, u * 0.024);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(t('presents').toUpperCase(), x + r + u * 0.015, y + u * 0.007);
 }
 
 function drawTitle(ctx, cx, baseline, size) {
@@ -396,6 +418,7 @@ export function drawCard(ctx, w, h, data) {
     if (s) drawScoreBlock(ctx, s, cx, yHead + lines.length * f.head * 1.3 + u * 0.02, f);
   }
   drawFooter(ctx, cx, h, u);
+  drawStudio(ctx, w, h, u, portrait);
   ctx.restore();
 }
 

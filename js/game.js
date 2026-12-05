@@ -6,7 +6,7 @@ import {
 } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
 import { BASE_MODS } from './perks.js';
-import { sfx, play } from './audio.js';
+import { sfx, play, playReact, playTaunt } from './audio.js';
 import { t as tr, fmt } from './i18n.js';
 import { CONFIG } from './config.js';
 import { getSprite, getFrame, getFrameAt, hasPose, hasAnim } from './assets.js';
@@ -90,6 +90,10 @@ export class Game {
     this.stats = { caught: 0, taps: 0, hits: 0, closeCalls: 0, mains: 0, leaked: 0, lost: 0 };
     this.waveStats = { taps: 0, hits: 0, leaks: 0 };
     this.mainCount = 0;
+    this.maxLives = CONFIG.classic.lives; // hearts: crooks that get in cost one each
+    this.lives = this.maxLives;
+    this.won = false;
+    this.reason = ''; // how the run ended: 'main' | 'overrun' | 'win'
     this.leakFlash = 0;
     this.lastWarnSound = -1;
     this.lastPopSound = -1; // game time of the last "out of the hole" pop (throttle)
@@ -182,7 +186,8 @@ export class Game {
     this.spawnInterval = Math.max(CONFIG.waves.intervalMin, CONFIG.waves.intervalBase * Math.pow(CONFIG.waves.intervalDecay, n - 1));
     this.speedMul = Math.min(CONFIG.waves.speedMax, CONFIG.waves.speedBase + CONFIG.waves.speedPerWave * (n - 1));
     this.spawnT = CONFIG.waves.firstSpawnDelay;
-    this.hooks.onBanner?.(tr('wave', { n }), main ? tr('mainIncoming') : tr('nIntruders', { n: q.length }));
+    const last = main && this.stats.mains >= CONFIG.classic.mainsToWin - 1; // kick her out once more and she gives up
+    this.hooks.onBanner?.(last ? tr('kFinal') : tr('wave', { n }), main ? tr(last ? 'kFinalSub' : 'mainIncoming') : tr('nIntruders', { n: q.length }));
     sfx.wave();
   }
 
@@ -493,10 +498,11 @@ export class Game {
     this.stats.caught++;
     this.floater(this.sx(e.x), this.sy(e.y) - 20, label, mult > 1 ? '#ffe15a' : '#ffffff', isMain ? 1.6 : 1);
     this.burst(e.x, e.y, e.def.color, isMain ? 40 : 14);
-    if (e.def.sound) play(e.def.sound, this.combo); else play('catch', this.combo);
+    playReact(e.def.clips?.defeat || e.def.sound || 'catch', this.combo, isMain);
     if (mult > oldMult) sfx.combo();
     if (closeCall) sfx.close();
     if (isMain) { this.shake = 0.4; navigator.vibrate?.([40, 30, 40]); }
+    if (isMain && this.stats.mains >= CONFIG.classic.mainsToWin) { this.win(); return; }
     if (Math.random() < (isMain ? 1 : CONFIG.powerups.dropChance + this.mods.dropBonus)) this.dropPowerup(e.x, e.y);
     if (e.def.splits) this.split(e);
     this.quip(e); // "Ouch!" — the caught one gets a word (CONFIG.fun)
@@ -593,6 +599,7 @@ export class Game {
       navigator.vibrate?.(50);
       this.floater(this.sx(e.x), this.sy(e.y) - 20, lost ? `−${fmt(lost)} ${this.leakLabel()}` : this.leakLabel(), '#ff5a6a', e.def.tier === 2 ? 1.3 : 1);
       this.burst(e.x, e.y, '#ff5a6a', 12);
+      if (--this.lives <= 0) this.gameOver('overrun', e); // too many got in: the border has fallen
       return;
     }
     // Tier 1: a shield throws her back to where she started; otherwise game over.
@@ -608,12 +615,42 @@ export class Game {
       return;
     }
     this.enemies.splice(this.enemies.indexOf(e), 1);
+    this.gameOver('main', e);
+  }
+
+  /** The run is lost: Hasina got in ('main') or the last heart is gone ('overrun'). */
+  gameOver(reason, e) {
+    this.reason = reason;
     this.breachAt = { x: e.x, y: e.y, def: e.def, type: e.type };
     this.mode = 'over';
     this.shake = 0.8;
     sfx.over();
     navigator.vibrate?.([200, 80, 200]);
     setTimeout(() => this.hooks.onGameOver?.(this.summary()), 1100);
+  }
+
+  /** Hasina was kicked out for the last time: she gives up, everyone still on the map runs. */
+  win() {
+    const K = CONFIG.classic;
+    this.won = true;
+    this.reason = 'win';
+    this.score += K.winBonus + K.winPerLife * this.lives;
+    for (const e of this.enemies) { this.spawnFleeing(e); this.burst(e.x, e.y, e.def.color, 10); }
+    this.enemies = [];
+    this.warnings = [];
+    this.queue = [];
+    const confetti = ['#ffe15a', '#ffd700', '#fff6c9', '#ffb4b4', '#7cffb2', '#6fd3ff'];
+    for (let i = 0; i < confetti.length; i++) {
+      const a = (i / confetti.length) * Math.PI * 2;
+      this.burst(DHAKA[0] + Math.cos(a) * 0.5, DHAKA[1] + Math.sin(a) * 0.5, confetti[i], 26);
+    }
+    this.shake = 0.5;
+    this.flash = 0.3;
+    this.hooks.onBanner?.(tr('kWinTitle'), tr('kWinSub'));
+    play('win');
+    navigator.vibrate?.([60, 40, 60, 40, 120]);
+    this.mode = 'over';
+    setTimeout(() => this.hooks.onGameOver?.(this.summary()), 1800);
   }
 
   leakLabel() { return tr('leaked'); }
@@ -624,6 +661,7 @@ export class Game {
       mode: 'classic', hero: this.hero, mainTries: this.mainCount,
       accuracy: this.stats.taps ? Math.round((this.stats.hits / this.stats.taps) * 100) : 0,
       intruderType: this.breachAt?.type ?? '',
+      won: this.won, reason: this.reason, lives: this.lives,
     };
   }
 
@@ -636,6 +674,9 @@ export class Game {
 
   /** Cosmetic timers, particles, kicks and fleeing intruders (all modes). */
   updateEffects(dt) {
+    // A character with taunt lines (Hasina) keeps talking while she is on the map.
+    const talker = this.mode === 'playing' && this.enemies.find((e) => e.def.clips?.taunt);
+    if (talker) playTaunt(talker.def.clips.taunt);
     this.shake = Math.max(0, this.shake - dt);
     this.flash = Math.max(0, this.flash - dt);
     this.leakFlash = Math.max(0, this.leakFlash - dt);

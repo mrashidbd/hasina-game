@@ -33,7 +33,7 @@ const HERO_OPTIONAL = ['kick', 'cheer', 'run', 'throw', 'pull']; // Rope 'Em! mo
 const GAME_SFX = [
   'hit', 'miss', 'catch', 'combo', 'close', 'power', 'freeze',
   'shield', 'wave', 'cleared', 'warn', 'boss', 'leak',
-  'over', 'record', 'tap',
+  'over', 'record', 'tap', 'throw', 'cinch', 'pull', 'snap', 'jail', 'win',
 ];
 const MUSIC = ['menu', 'game', 'boss'];
 
@@ -63,7 +63,7 @@ files.sort();
 const known = new Set(files);
 
 function soundPresent(base) {
-  return known.has(`${base}.mp3`) || known.has(`${base}.ogg`);
+  return known.has(`${base}.mp3`) || known.has(`${base}.ogg`) || known.has(`${base}-1.mp3`); // or numbered clips
 }
 
 // ---- write the manifest ---------------------------------------------------
