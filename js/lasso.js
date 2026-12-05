@@ -13,6 +13,7 @@ import { CONFIG } from './config.js';
 import { getSprite, getFrame, getFrameAt, hasAsset, hasPose } from './assets.js';
 
 const L = CONFIG.lasso;
+const F = L.finale; // the Hasina finale: procession + tug of war (PLAN-v4 §5)
 
 const inside = (x, y) => pointInPoly(BD, x, y);
 
@@ -44,6 +45,11 @@ const FX = {
   frayBelow: 0.3, // tug level under which the rope flashes red (about to snap)
   jailPop: 0.35, // s, the jail's counter pops after a delivery
   throwAnimTime: 0.35, // s, the throw strip plays once over this, then holds the pointing frame
+  // the finale (look only)
+  holderRock: 0.05, // map units the chain is tugged toward the hero on each pull
+  spotlightRgb: '255,230,150', // warm light on the only target that matters
+  spotlightA: 0.3, // spotlight peak alpha
+  spotlightPulse: 0.12, // ± this fraction of the radius while it breathes
 };
 
 /** Rounded-rect path (ctx.roundRect is not universal). */
@@ -87,9 +93,15 @@ export class LassoGame extends Game {
     this.mainAt = null; // s until Hasina is telegraphed (null = unscheduled)
     this.mainT = 0; // s Hasina has been on the map
     this.mainCooldownT = 0; // s before she can come back
+    this.finale = false; // the procession: only Hasina matters now
+    this.finaleAt = null; // her hole: the head of the line until she has climbed out
+    this.trail = []; // her recent positions, newest last (the line walks it)
   }
 
   powerupKinds() { return L.powerups; }
+
+  /** Catch 'Em keeps its stealthy crooks (the classic rework drops them). */
+  get usesStealth() { return true; }
 
   /** Called once by Game.start(); "waves" are levels here and advance on lockups. */
   nextWave() {
@@ -165,7 +177,7 @@ export class LassoGame extends Game {
   pickType() {
     const n = 1 + (this.level - 1) * L.unlockPerLevel;
     const open = this.wavePool(n).filter(([k]) => this.roomFor(k)); // max 2 of a kind on the map
-    return open.length ? weighted(open) : null;
+    return open.length ? this.pickFresh(open) : null;
   }
 
   // Game.warn() telegraphs a spawn at spawnPoint().
@@ -195,10 +207,11 @@ export class LassoGame extends Game {
       this.mainT = 0;
       sfx.boss();
       navigator.vibrate?.(80);
-      this.hooks.onBanner?.(tr('lMainSpotted'), tr('lMainSub'));
+      if (!this.finale) this.hooks.onBanner?.(tr('lMainSpotted'), tr('lMainSub')); // the finale banner already said it
     }
     this.pickWaypoint(e);
     this.enemies.push(e);
+    if (this.finale && !main) this.recruit(e); // a late arrival (a splitter child) joins the line or runs off
     // packs arrive together at lurk points next to the leader
     if (primary && def.group > 1) {
       for (let i = 1; i < def.group; i++) {
@@ -210,7 +223,7 @@ export class LassoGame extends Game {
 
   /** Wander speed by tier (Hasina is the fastest), growing with the level. */
   lurkSpeed(def) {
-    const base = def.tier === 1 ? L.mainSpeed
+    const base = def.tier === 1 ? (this.finale ? F.mainSpeed : L.mainSpeed) // slower so the line keeps up
       : def.speed * (def.tier === 2 ? L.fastSpeedMul : L.lurkSpeedMul);
     return base * (1 + L.speedPerLevel * (this.level - 1));
   }
@@ -223,6 +236,7 @@ export class LassoGame extends Game {
 
   /** Next wander target: a lurk point within `waypointMaxDist` of the crook. */
   pickWaypoint(e) {
+    if (this.finale && e.def.tier === 1) { this.paradeWaypoint(e); return; }
     const p = this.lurkPoint(e, L.waypointMaxDist);
     if (p) { e.wx = p.x; e.wy = p.y; }
     e.turnT = this.turnTime(e.def);
@@ -272,6 +286,214 @@ export class LassoGame extends Game {
     this.floater(this.sx(e.x), this.sy(e.y) - 20, tr('lGotIn'), '#ff5a6a', 1.3);
     this.burst(e.x, e.y, '#ff5a6a', 12);
     if (this.lives <= 0) this.gameOver('sneak');
+  }
+
+  // ---------------------------------------------------------------- finale
+  /** Her hole opens: no new crooks, everyone else lines up behind it at once. */
+  startFinale() {
+    const p = this.finalePoint();
+    if (!p || !this.warn(MAIN_ID, p)) return; // no room for her right now: the timer reschedules her
+    const w = this.warnings[this.warnings.length - 1];
+    this.finale = true;
+    this.finaleAt = { x: p.x, y: p.y }; // the head of the line until she is out of the hole
+    this.seedTrail(p);
+    this.hooks.onBanner?.(tr('lFinale'), tr('lFinaleSub'));
+    // Cancel the pending telegraphs so no empty hole stays open; hers stays.
+    for (const x of [...this.warnings]) {
+      if (x === w) continue;
+      if (x.hole && x.hole.phase !== 'close') { x.hole.phase = 'close'; x.hole.t = 0; }
+      this.warnings.splice(this.warnings.indexOf(x), 1);
+    }
+    // The nearest to her hole line up behind her; any extra run off down a hole.
+    const cands = this.enemies
+      .filter((e) => e.def.tier > 1 && e.state !== 'roped') // a catch on the rope finishes normally
+      .sort((a, b) => Math.hypot(a.x - w.p.x, a.y - w.p.y) - Math.hypot(b.x - w.p.x, b.y - w.p.y));
+    cands.forEach((e, i) => {
+      if (i < F.maxFollowers) { e.slot = i; e.joinT = rand(F.joinDelay[0], F.joinDelay[1]); }
+      else { this.haulAway(e); this.enemies.splice(this.enemies.indexOf(e), 1); }
+    });
+  }
+
+  /** A crook that shows up mid-finale (a splitter child) joins the line or runs off. */
+  recruit(e) {
+    if (this.lineCount() < F.maxFollowers) {
+      e.slot = this.lineCount();
+      e.joinT = rand(F.joinDelay[0], F.joinDelay[1]);
+    } else {
+      this.haulAway(e);
+      this.enemies.splice(this.enemies.indexOf(e), 1);
+    }
+  }
+
+  /** Crooks in the line or still reacting their way into it. */
+  lineCount() { return this.enemies.reduce((n, e) => n + (e.slot != null ? 1 : 0), 0); }
+
+  /** The reaction delay is over: dash into the procession. */
+  becomeFollower(e) {
+    e.state = 'follow';
+    e.plain = true; // no HP bar, no name tag, never a target
+    e.near = Infinity;
+    e.pose = null;
+    e.joinT = null;
+    e.join = { x: e.x, y: e.y, t: 0 }; // where the dash started
+    this.burst(e.x, e.y, '#c9b08a', 4); // dust where it took off
+  }
+
+  /** Unit vector from Dhaka out through `p`: "behind her", seen from the jail. */
+  outward(p) {
+    const dx = p.x - DHAKA[0], dy = p.y - DHAKA[1];
+    const d = Math.hypot(dx, dy) || 1;
+    return { x: dx / d, y: dy / d };
+  }
+
+  /**
+   * Where her hole opens: the lurk point with the most room behind it for the
+   * line (on a portrait phone that is north of the border, where the map has
+   * spare height).
+   */
+  finalePoint() {
+    const v = this.view;
+    const pad = CONFIG.spawn.viewMargin;
+    const n = Math.min(F.maxFollowers, this.enemies.filter((e) => e.def.tier > 1 && e.state !== 'roped').length);
+    const need = F.spacing * (n + 0.5);
+    let best = null;
+    let bestRoom = -1;
+    for (let i = 0; i < F.tries; i++) {
+      const p = this.spawnPoint();
+      if (!p) continue;
+      const u = this.outward(p);
+      const roomX = u.x > 0 ? (v.maxX - pad - p.x) / u.x : u.x < 0 ? (v.minX + pad - p.x) / u.x : Infinity;
+      const roomY = u.y > 0 ? (v.maxY - pad - p.y) / u.y : u.y < 0 ? (v.minY + pad - p.y) / u.y : Infinity;
+      const room = Math.min(roomX, roomY, need);
+      if (room > bestRoom) { bestRoom = room; best = p; }
+    }
+    return best;
+  }
+
+  /** The trail starts as a straight line out behind her hole: that is where the line forms. */
+  seedTrail(p) {
+    const u = this.outward(p);
+    const v = this.view;
+    const pad = CONFIG.spawn.viewMargin;
+    this.trail = [];
+    for (let k = this.trailKeep(); k >= 0; k--) {
+      this.trail.push({
+        x: clamp(p.x + u.x * k * F.trailStep, v.minX + pad, v.maxX - pad), // at the screen edge the line closes up
+        y: clamp(p.y + u.y * k * F.trailStep, v.minY + pad, v.maxY - pad),
+      });
+    }
+  }
+
+  /** Trail points kept: enough to cover the whole line (points are `trailStep` apart). */
+  trailKeep() { return Math.ceil((F.spacing * (F.maxFollowers + 1)) / F.trailStep) + 2; }
+
+  /**
+   * Hasina's finale walk: a parade along the border in one direction, so the
+   * line trails behind her instead of folding up. Where the land ends (the
+   * sea) or the way is blocked, the procession turns around.
+   */
+  paradeWaypoint(e) {
+    if (!e.dir) e.dir = Math.random() < 0.5 ? 1 : -1;
+    // called again without having moved = the way ahead is blocked
+    const stuck = e.paradeAt && Math.hypot(e.x - e.paradeAt.x, e.y - e.paradeAt.y) < 0.03;
+    e.stuckN = stuck ? (e.stuckN || 0) + 1 : 0;
+    if (e.stuckN >= 3) { e.dir = -e.dir; e.stuckN = 0; }
+    e.paradeAt = { x: e.x, y: e.y };
+    const a0 = Math.atan2(e.y - DHAKA[1], e.x - DHAKA[0]);
+    const ahead = (dir) => {
+      let best = null;
+      let bestA = 0.05; // rad: it has to be a real step along the border
+      for (let i = 0; i < F.paradeTries; i++) {
+        const p = this.lurkPoint(e, L.waypointMaxDist);
+        if (!p) continue;
+        const raw = (Math.atan2(p.y - DHAKA[1], p.x - DHAKA[0]) - a0) * dir;
+        const da = Math.atan2(Math.sin(raw), Math.cos(raw)); // wrapped to ±π
+        if (da > bestA) { bestA = da; best = p; }
+      }
+      return best;
+    };
+    let p = ahead(e.dir);
+    if (!p) { e.dir = -e.dir; p = ahead(e.dir); }
+    if (p) { e.wx = p.x; e.wy = p.y; }
+    e.turnT = F.paradeLeg;
+  }
+
+  /** Slots stay dense: renumber whenever a follower leaves the line. */
+  reslot() {
+    this.enemies
+      .filter((e) => e.slot != null)
+      .sort((a, b) => a.slot - b.slot)
+      .forEach((e, i) => { e.slot = i; });
+  }
+
+  /** One step of a follower: dash to, then keep, its spot on the trail behind Hasina. */
+  updateFollower(e, dt) {
+    const main = this.enemies.find((m) => m.def.tier === 1) || this.finaleAt; // her hole until she is out
+    if (!main) return;
+    const back = F.spacing * ((e.slot ?? 0) + 1);
+    const tp = this.trailTarget(main, back) || this.behindMain(main, back);
+    if (e.join) { // the dash into the line: eased, always `joinTime` long, however far away it was
+      e.join.t += dt;
+      const k = easeOutCubic(clamp(e.join.t / F.joinTime, 0, 1));
+      if (Math.abs(tp.x - e.join.x) > 0.01) e.facing = tp.x < e.join.x ? -1 : 1;
+      e.x = e.join.x + (tp.x - e.join.x) * k;
+      e.y = e.join.y + (tp.y - e.join.y) * k;
+      if (k >= 1) { e.join = null; e.hop = 1; }
+      return;
+    }
+    const dx = tp.x - e.x, dy = tp.y - e.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 1e-4) return;
+    const step = Math.min(F.followSpeed * dt, d); // never overshoot the spot
+    e.x += (dx / d) * step;
+    e.y += (dy / d) * step;
+    if (Math.abs(dx) > 0.01) e.facing = dx < 0 ? -1 : 1;
+  }
+
+  /** The trail point `back` map units behind `main`, or null while the trail is that short. */
+  trailTarget(main, back) {
+    let px = main.x, py = main.y, left = back;
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      const q = this.trail[i];
+      const d = Math.hypot(q.x - px, q.y - py);
+      if (d >= left) {
+        const k = left / (d || 1);
+        return { x: px + (q.x - px) * k, y: py + (q.y - py) * k };
+      }
+      left -= d;
+      px = q.x; py = q.y;
+    }
+    return null;
+  }
+
+  /** Straight behind her on the Dhaka→Hasina line, so the line queues outward. */
+  behindMain(main, back) {
+    const dx = main.x - DHAKA[0], dy = main.y - DHAKA[1];
+    const d = Math.hypot(dx, dy) || 1;
+    return { x: main.x + (dx / d) * back, y: main.y + (dy / d) * back };
+  }
+
+  /** Remember where she walked: one point per `trailStep` of movement, newest last. */
+  recordTrail(main) {
+    const last = this.trail[this.trail.length - 1];
+    if (!last || Math.hypot(main.x - last.x, main.y - last.y) >= F.trailStep) {
+      this.trail.push({ x: main.x, y: main.y });
+    }
+    const keep = this.trailKeep();
+    while (this.trail.length > keep) this.trail.shift();
+  }
+
+  /** The line disperses (she left or was caught): normal play resumes by itself. */
+  endFinale(msg = null) {
+    for (const e of [...this.enemies]) {
+      if (e.slot == null) continue;
+      this.haulAway(e);
+      this.enemies.splice(this.enemies.indexOf(e), 1);
+    }
+    this.finale = false;
+    this.finaleAt = null;
+    this.trail = [];
+    if (msg) this.hooks.onBanner?.(msg);
   }
 
   // ---------------------------------------------------------------- hero
@@ -360,7 +582,7 @@ export class LassoGame extends Game {
     let best = null;
     let bestD = Infinity;
     for (const e of this.enemies) {
-      if (e.state === 'roped' || this.stealthAlpha(e) < 0.5) continue;
+      if (e.state === 'roped' || e.state === 'follow' || e.state === 'hold' || this.stealthAlpha(e) < 0.5) continue;
       const d = Math.hypot(e.x - r.tx, e.y - r.ty);
       if (d < R + e.r * 0.5 && d < bestD) { best = e; bestD = d; }
     }
@@ -390,6 +612,7 @@ export class LassoGame extends Game {
     best.near = Infinity;
     best.hitFlash = CONFIG.combat.hitFlashTime;
     Object.assign(r, { phase: 'reel', target: best, cx: best.x, cy: best.y, auto: best.hp <= 1, tug: L.reelStart, autoT: 0, cinch: 0, twang: 0.6, yank: 1, pulls: 0, idle: 0 });
+    if (this.finale && best.def.tier === 1) this.ropeHolders(r); // the line grabs on behind her
     play('cinch');
     this.burst(best.x, best.y, '#c9a26b', 10);
     this.quip(best); // "Not again!" as the loop lands (CONFIG.fun)
@@ -433,10 +656,14 @@ export class LassoGame extends Game {
         // Keep pulling: once the taps stop, the crook drags the rope back much faster.
         r.idle += dt;
         const give = r.idle > L.idleBreakAfter ? L.idleBreakMul : 1;
-        r.tug -= L.pullBase * this.strength(e) * give * dt;
+        // The finale gang holds her back: every holder adds resistance.
+        const resist = this.finale && e.def.tier === 1 ? F.baseResist + F.holdResist * this.holders() : 1;
+        r.tug -= L.pullBase * this.strength(e) * give * resist * dt;
       }
       if (r.tug <= 0) { this.snap(e); return; }
       prog = (r.tug - L.reelStart) / (1 - L.reelStart);
+      // Far enough along: the holders lose their grip one threshold at a time.
+      if (this.finale && e.def.tier === 1) this.dropHolders(r, prog);
     }
     if ((r.auto && prog >= 1) || (!r.auto && r.tug >= 1)) { this.lockUp(e); return; }
     const f = clamp(prog, 0, 1) * 0.85; // stop just short of the hero
@@ -444,6 +671,57 @@ export class LassoGame extends Game {
     e.y = r.cy + (this.hy - r.cy) * f;
     e.facing = this.hx < e.x ? 1 : -1; // pulling away from the hero
     r.x = e.x; r.y = e.y;
+    if (this.finale && e.def.tier === 1) this.lineUpHolders(e, r); // the chain holds her back
+  }
+
+  /** The rope landed on Hasina: the whole line grabs on behind her. */
+  ropeHolders(r) {
+    const list = this.enemies.filter((e) => e.state === 'follow');
+    for (const e of list) {
+      e.state = 'hold';
+      e.pose = 'kicked'; // the same struggle strip a roped crook uses
+      e.near = Infinity;
+    }
+    r.holders0 = list.length;
+    r.dropped = 0;
+  }
+
+  /** Crooks currently holding her back. */
+  holders() { return this.enemies.filter((e) => e.state === 'hold').length; }
+
+  /** The chain stands behind her, away from the hero, and rocks with each pull. */
+  lineUpHolders(main, r) {
+    const list = this.enemies.filter((e) => e.state === 'hold');
+    if (!list.length) return;
+    const dx = main.x - this.hx, dy = main.y - this.hy;
+    const d = Math.hypot(dx, dy) || 1;
+    const ux = dx / d, uy = dy / d; // hero → Hasina
+    const v = this.view;
+    const pad = CONFIG.spawn.viewMargin;
+    for (const e of list) {
+      const back = F.holdSpacing * ((e.slot ?? 0) + 1) - (r.yank || 0) * FX.holderRock;
+      e.join = null;
+      e.x = clamp(main.x + ux * back, v.minX + pad, v.maxX - pad); // at the screen edge the chain closes up
+      e.y = clamp(main.y + uy * back, v.minY + pad, v.maxY - pad);
+      e.facing = this.hx < e.x ? 1 : -1; // leaning away from the hero
+    }
+  }
+
+  /** The pull got far enough: the last holder in the chain lets go, one per threshold. */
+  dropHolders(r, p) {
+    while ((r.dropped || 0) < (r.holders0 || 0) && p >= ((r.dropped || 0) + 1) / ((r.holders0 || 0) + 1)) {
+      const list = this.enemies.filter((e) => e.state === 'hold');
+      if (!list.length) break; // they were removed some other way
+      const e = list.reduce((a, b) => ((a.slot ?? 0) >= (b.slot ?? 0) ? a : b)); // the last in the chain
+      this.enemies.splice(this.enemies.indexOf(e), 1);
+      this.haulAway(e);
+      this.reslot();
+      r.dropped = (r.dropped || 0) + 1;
+      this.score += F.dropPoints;
+      this.floater(this.sx(e.x), this.sy(e.y) - 24, tr('lHolderOff', { n: F.dropPoints }), '#ffe15a', 1);
+      this.burst(e.x, e.y, e.def.color, 8);
+      sfx.hit();
+    }
   }
 
   /** The rope snaps: the character dashes away from the hero, then lurks again. */
@@ -462,6 +740,14 @@ export class LassoGame extends Game {
     navigator.vibrate?.(60);
     this.combo = 0;
     play('snap');
+    // She broke free: her holders regroup behind her (the ones that fell stay gone).
+    if (this.finale && e.def.tier === 1) {
+      for (const h of this.enemies) {
+        if (h.state !== 'hold') continue;
+        h.state = 'follow';
+        h.pose = null;
+      }
+    }
     this.rope.phase = 'back';
     this.rope.target = null;
   }
@@ -472,6 +758,7 @@ export class LassoGame extends Game {
     this.enemies.splice(this.enemies.indexOf(e), 1);
     this.rope = null;
     this.heroState = 'return';
+    if (e.def.tier === 1 && this.finale) this.endFinale(); // she is caught: the gang scatters
     const oldMult = this.multiplier();
     if (this.time - this.lastCatch < this.mods.comboWindow) this.combo++; else this.combo = 1;
     this.lastCatch = this.time;
@@ -516,7 +803,7 @@ export class LassoGame extends Game {
       play('jail');
       this.jailShakeT = FX.jailShake;
       this.jailPopT = FX.jailPop;
-      if (this.locked % L.levelEvery === 0) { // level up: banner, faster spawn rate
+      if (!this.finale && this.locked % L.levelEvery === 0) { // level up (the counter pauses during the finale)
         this.level++;
         this.wave = this.level;
         this.spawnInterval = Math.max(L.spawnEveryMin, L.spawnEvery * Math.pow(L.spawnSpeedup, this.level - 1));
@@ -560,7 +847,8 @@ export class LassoGame extends Game {
     this.enemies.splice(this.enemies.indexOf(e), 1);
     if (this.rope?.target === e) this.rope = null;
     this.haulAway(e);
-    this.hooks.onBanner?.(tr('lMainGone'));
+    if (this.finale) this.endFinale(tr('lFinaleGone')); // the line leaves with her
+    else this.hooks.onBanner?.(tr('lMainGone'));
     this.mainCooldownT = L.mainCooldown;
     this.mainT = 0;
   }
@@ -594,13 +882,31 @@ export class LassoGame extends Game {
     let best = null;
     let bestD = Infinity;
     for (const e of this.enemies) {
+      if (e.state === 'follow' || e.state === 'hold') continue; // only Hasina can be targeted
       const d = Math.hypot(this.sx(e.x) - px, this.sy(e.y) - py);
       const hitR = Math.max(this.rpx(e.r) * CONFIG.input.hitRadiusMultiplier, CONFIG.input.minHitRadiusPx) * this.mods.tapRadius;
       if (d < hitR && d < bestD) { best = e; bestD = d; }
     }
-    const target = best ?? { x: (px - this.ox) / this.s, y: (py - this.oy) / this.s };
+    let target = best;
+    if (this.finale && this.nearFollower(px, py)) {
+      // a tap on the procession (or right next to it) throws at Hasina herself
+      const main = this.enemies.find((e) => e.def.tier === 1);
+      if (main) target = main;
+    }
+    if (!target) target = { x: (px - this.ox) / this.s, y: (py - this.oy) / this.s };
     if (Math.hypot(target.x - this.hx, target.y - this.hy) <= L.ropeRange) this.throwRope(target);
     else { this.chaseTarget = target; this.heroState = 'chase'; } // out of reach: run there first
+  }
+
+  /** True when the tap lands on, or right beside, a member of the line. */
+  nearFollower(px, py) {
+    for (const e of this.enemies) {
+      if (e.state !== 'follow' && e.state !== 'hold') continue;
+      const d = Math.hypot(this.sx(e.x) - px, this.sy(e.y) - py);
+      const hitR = Math.max(this.rpx(e.r) * CONFIG.input.hitRadiusMultiplier, CONFIG.input.minHitRadiusPx) * this.mods.tapRadius;
+      if (d < Math.max(F.assistPx, hitR)) return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- update
@@ -616,10 +922,10 @@ export class LassoGame extends Game {
     this.freezeT = Math.max(0, this.freezeT - dt);
     if (this.time - this.lastCatch > this.mods.comboWindow) this.combo = 0;
 
-    // population: keep the map filled up to the level cap
+    // population: keep the map filled up to the level cap (paused during the finale)
     const cap = Math.min(L.maxOnMapCap, Math.floor(L.maxOnMapBase + L.maxOnMapPerLevel * (this.level - 1)));
     this.spawnT -= dt;
-    if (this.spawnT <= 0 && this.enemies.length + this.warnings.length < cap) {
+    if (!this.finale && this.spawnT <= 0 && this.enemies.length + this.warnings.length < cap) {
       const type = this.pickType();
       if (type) this.warn(type);
       this.spawnT = this.spawnInterval * rand(CONFIG.waves.jitterMin, CONFIG.waves.jitterMax);
@@ -629,7 +935,7 @@ export class LassoGame extends Game {
     if (this.mainCooldownT > 0) this.mainCooldownT -= dt;
     if (this.mainAt !== null) {
       this.mainAt -= dt;
-      if (this.mainAt <= 0) { this.mainAt = null; this.warn(MAIN_ID); }
+      if (this.mainAt <= 0) { this.mainAt = null; this.startFinale(); }
     } else if (
       this.locked >= L.mainAfterLocked && this.mainCooldownT <= 0
       && !this.enemies.some((e) => e.def.tier === 1)
@@ -638,9 +944,9 @@ export class LassoGame extends Game {
       this.mainAt = rand(L.mainDelay[0], L.mainDelay[1]);
     }
 
-    // sneak attempts, more often at higher levels
+    // sneak attempts, more often at higher levels (none during the finale)
     this.sneakT -= dt;
-    if (this.sneakT <= 0) {
+    if (this.sneakT <= 0 && !this.finale) {
       this.startSneak();
       this.sneakT = this.sneakInterval() * rand(CONFIG.waves.jitterMin, CONFIG.waves.jitterMax);
     }
@@ -671,6 +977,14 @@ export class LassoGame extends Game {
         continue;
       }
       if (e.state === 'roped' || frozen) continue;
+
+      // The finale: after a short reaction delay every crook joins her line.
+      if (this.finale && e.joinT != null && e.state !== 'follow' && e.state !== 'hold') {
+        e.joinT -= dt;
+        if (e.joinT <= 0) this.becomeFollower(e);
+      }
+      if (e.state === 'follow') { this.updateFollower(e, dt); continue; }
+      if (e.state === 'hold') continue; // placed by the tug of war each frame
 
       if (e.state === 'sneak') { // straight to Dhaka, no detours
         const spd = L.sneakSpeed + this.level * L.sneakSpeedPerLevel;
@@ -713,7 +1027,7 @@ export class LassoGame extends Game {
       e.x = nx; e.y = ny;
       if (Math.abs(vx) > 0.01) e.facing = vx < 0 ? -1 : 1;
 
-      if (e.def.summons) { // summoners call helpers to lurk points beside them
+      if (e.def.summons && !this.finale) { // summoners call helpers to lurk points beside them
         e.summonT -= dt;
         if (e.summonT <= 0) {
           e.summonT = Math.max(CONFIG.spawn.summonMinInterval, e.def.summons.every - this.wave * CONFIG.spawn.summonSpeedupPerWave);
@@ -732,6 +1046,7 @@ export class LassoGame extends Game {
       this.mainT += dt;
       if (this.mainT >= L.mainStay) this.mainSlip(main);
     }
+    if (this.finale && main && main.state !== 'roped') this.recordTrail(main); // the line's path
   }
 
   // ---------------------------------------------------------------- render
@@ -740,27 +1055,32 @@ export class LassoGame extends Game {
     this.hintText(tr('lHint'), this.sx(this.hx), this.sy(this.hy) - L.heroSizePx * 0.8 - Math.abs(Math.sin(t * 6)) * 6);
   }
 
+  /** Soft pulsing spotlight on the ground under Hasina: she is the only target now. */
+  drawSpotlight(t) {
+    const main = this.enemies.find((e) => e.def.tier === 1);
+    if (!main) return;
+    const { ctx } = this;
+    const x = this.sx(main.x), y = this.sy(main.y);
+    const r = F.spotlightPx * (1 + FX.spotlightPulse * Math.sin(t * 5));
+    const g = ctx.createRadialGradient(x, y, r * 0.15, x, y, r);
+    g.addColorStop(0, `rgba(${FX.spotlightRgb},${FX.spotlightA})`);
+    g.addColorStop(1, `rgba(${FX.spotlightRgb},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * 0.55, 0, 0, Math.PI * 2); // squashed: it lies on the ground
+    ctx.fill();
+  }
+
   drawBossBar() {
     const boss = this.enemies.find((e) => e.def.tier === 1);
     if (!boss || this.mode === 'menu') return;
-    const { ctx } = this;
     const r = this.rope;
     const roped = r?.target === boss;
     const fill = roped
       ? clamp(r.auto ? r.autoT / L.autoReelTime : r.tug, 0, 1)
       : clamp(1 - this.mainT / L.mainStay, 0, 1);
-    const bw = Math.min(360, this.w - 40), bh = 12;
-    const x = (this.w - bw) / 2, y = this.insets.top + 4;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(x - 2, y - 2, bw + 4, bh + 4);
-    ctx.fillStyle = roped ? '#c9a26b' : '#ffd700';
-    ctx.fillRect(x, y, bw * fill, bh);
-    ctx.font = '800 11px system-ui, sans-serif';
-    ctx.fillStyle = '#000';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     const left = fmt(Math.max(0, Math.ceil(L.mainStay - this.mainT)));
-    ctx.fillText(`${boss.def.emoji} ${tr(`char.${boss.type}`)} · ${tr(roped ? 'lReeling' : 'lOnTheLoose')}${roped ? '' : ` · ${left}s`}`, this.w / 2, y + bh / 2 + 1);
+    this.drawBar(fill, roped ? '#a8742f' : '#d9a400', `${boss.def.emoji} ${tr(`char.${boss.type}`)} · ${tr(roped ? 'lReeling' : 'lOnTheLoose')}${roped ? '' : ` · ${left}s`}`);
   }
 
   /**
@@ -1034,6 +1354,8 @@ export class LassoGame extends Game {
 
   /** A roped crook: loop behind, body squeezed as the loop bites, loop in front. */
   drawEnemy(e, t) {
+    // The spotlight is a ground effect: drawn with the first sprite of the frame, so it sits under them all.
+    if (this.finale && this.enemies[0] === e) this.drawSpotlight(t);
     const r = this.rope;
     if (r?.phase !== 'reel' || r.target !== e) { super.drawEnemy(e, t); return; }
     const { ctx } = this;
@@ -1169,9 +1491,8 @@ export class LassoGame extends Game {
         ctx.fillRect(bx, by, bw * v, bh);
         const pulse = 1 + 0.15 * Math.sin(t * 18);
         ctx.save();
-        ctx.translate(g.x, by - 14);
-        ctx.scale(pulse, pulse);
-        this.hintText(tr('lTapFast'), 0, 0);
+        ctx.scale(pulse, pulse); // hintText clamps to the screen: give it the real position, pre-divided by the pulse
+        this.hintText(tr('lTapFast'), g.x / pulse, (by - 14) / pulse, pulse);
         ctx.restore();
       }
     }

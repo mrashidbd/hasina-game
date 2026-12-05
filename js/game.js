@@ -1,8 +1,8 @@
 import {
-  BD, MYANMAR, INDIA, OTHER_LAND, ISLANDS, INDIA_EDGES, INDIA_LEN, DHAKA, LABELS, BBOX, pointInPoly, distToPoly,
+  BD, MYANMAR, INDIA, OTHER_LAND, ISLANDS, INDIA_EDGES, INDIA_LEN, DHAKA, BBOX, pointInPoly, distToPoly,
 } from './map.js';
 import {
-  CHARACTERS, POWERUPS, MAIN_ID, penaltyOf, isMainWave,
+  CHARACTERS, POWERUPS, MAIN_ID,
 } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
 import { BASE_MODS } from './perks.js';
@@ -15,6 +15,8 @@ export const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoj
 
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/** Linear blend between two CONFIG values (the Kick Rush ramps). */
+const lerp = (a, b, k) => a + (b - a) * k;
 
 export function weighted(pool) {
   const total = pool.reduce((s, [, w]) => s + w, 0);
@@ -65,7 +67,7 @@ export class Game {
     this.score = 0;
     this.wave = 0;
     this.time = 0;
-    this.combo = 0;
+    this.combo = 0; // stays 0 in Kick Rush (no combos); Catch 'Em counts with it
     this.bestCombo = 0;
     this.lastCatch = -10;
     this.shield = 0;
@@ -76,27 +78,32 @@ export class Game {
     this.kicks = []; // on-screen kick animations (screen px)
     this.fleeing = []; // caught intruders running away (screen px)
     this.quips = []; // reaction speech bubbles (screen px): { text, x, y, t, life }
-    this.powerups = [];
-    this.queue = [];
+    this.powerups = []; // always empty in Kick Rush (no drops); Catch 'Em uses it
     this.warnings = []; // telegraphed spawns: { type, p, t }
     this.holes = []; // spawn holes in the ground: { x, y, w (px), t, phase, main }
     this.mods = { ...BASE_MODS }; // run modifiers (values in js/perks.js)
     this.lastQuipT = -10; // game time of the last new bubble (cooldown gate)
     this.spawnT = 0;
-    this.breakT = 0;
     this.shake = 0;
     this.flash = 0;
     this.breachAt = null;
     this.stats = { caught: 0, taps: 0, hits: 0, closeCalls: 0, mains: 0, leaked: 0, lost: 0 };
     this.waveStats = { taps: 0, hits: 0, leaks: 0 };
     this.mainCount = 0;
-    this.maxLives = CONFIG.classic.lives; // hearts: crooks that get in cost one each
-    this.lives = this.maxLives;
+    this.recent = []; // character ids picked last (see pickFresh)
+    this.lives = 0; // Kick Rush has no hearts; Catch 'Em sets its own in reset()
+    this.maxLives = 0;
     this.won = false;
-    this.reason = ''; // how the run ended: 'main' | 'overrun' | 'win'
+    this.reason = ''; // how the run ended: 'main' | 'win'
     this.leakFlash = 0;
     this.lastWarnSound = -1;
     this.lastPopSound = -1; // game time of the last "out of the hole" pop (throttle)
+    // Kick Rush state (PLAN-v4): act 1 clock, who got in, Hasina's gang
+    this.act = 'rush'; // 'rush' | 'gather' | 'finale'
+    this.clock = CONFIG.rush.rushTime;
+    this.gotIn = 0;
+    this.gang = []; // types of the crooks that got in (they come back behind Hasina)
+    this.followers = null; // the gang objects lined up behind Hasina (act 2 only)
   }
 
   // ---------------------------------------------------------------- layout
@@ -112,14 +119,19 @@ export class Game {
 
     const top = this.insets.top;
     const bottom = this.insets.bottom;
-    const mw = BBOX.maxX - BBOX.minX + CONFIG.layout.pad * 2;
-    const mh = BBOX.maxY - BBOX.minY + CONFIG.layout.pad * 2;
+    const Y = CONFIG.layout;
+    const bh = BBOX.maxY - BBOX.minY;
+    const mw = BBOX.maxX - BBOX.minX + Y.padX * 2;
+    const mh = bh + Y.padTop + Y.padBottom;
     const availH = Math.max(100, h - top - bottom);
     this.s = Math.min(w / mw, availH / mh);
     const cx = (BBOX.minX + BBOX.maxX) / 2;
     const cy = (BBOX.minY + BBOX.maxY) / 2;
     this.ox = w / 2 - cx * this.s;
-    this.oy = top + availH / 2 - cy * this.s;
+    // Spare height (portrait phones): sit a little below the middle, but keep both paddings.
+    const lo = top + (bh / 2 + Y.padTop) * this.s;
+    const hi = Math.max(lo, top + availH - (bh / 2 + Y.padBottom) * this.s);
+    this.oy = clamp(top + availH * Y.anchorY, lo, hi) - cy * this.s;
     // visible area in map units (used to keep spawns on screen)
     this.view = {
       minX: (0 - this.ox) / this.s, maxX: (w - this.ox) / this.s,
@@ -170,28 +182,21 @@ export class Game {
   pause() { if (this.mode === 'playing') this.mode = 'paused'; }
   resume() { if (this.mode === 'paused') { this.mode = 'playing'; this.last = performance.now(); } }
 
+  /**
+   * Starts the run (Game.start() calls this): act 1, the 45 s rush. No waves,
+   * no breaks, no queue — the clock and the spawn ramp drive everything.
+   */
   nextWave() {
-    this.wave += 1;
-    const n = this.wave;
+    const R = CONFIG.rush;
+    this.act = 'rush';
+    this.clock = R.rushTime;
+    this.wave = 1;
     this.waveStats = { taps: 0, hits: 0, leaks: 0 };
-    const count = CONFIG.waves.countBase + Math.floor(n * CONFIG.waves.countPerWave);
-    // Weighting: the backbone small leaders have fixed weights; other small
-    // leaders and senior leaders grow with the wave number.
-    const pool = this.wavePool(n);
-    const q = [];
-    for (let i = 0; i < count; i++) q.push(weighted(pool));
-    const main = isMainWave(n);
-    if (main) q.splice(Math.floor(q.length / 2), 0, MAIN_ID);
-    this.queue = q;
-    this.spawnInterval = Math.max(CONFIG.waves.intervalMin, CONFIG.waves.intervalBase * Math.pow(CONFIG.waves.intervalDecay, n - 1));
-    this.speedMul = Math.min(CONFIG.waves.speedMax, CONFIG.waves.speedBase + CONFIG.waves.speedPerWave * (n - 1));
     this.spawnT = CONFIG.waves.firstSpawnDelay;
-    const last = main && this.stats.mains >= CONFIG.classic.mainsToWin - 1; // kick her out once more and she gives up
-    this.hooks.onBanner?.(last ? tr('kFinal') : tr('wave', { n }), main ? tr(last ? 'kFinalSub' : 'mainIncoming') : tr('nIntruders', { n: q.length }));
+    this.hooks.onBanner?.(tr('kStart'), tr('kStartSub', { n: R.rushTime }));
     sfx.wave();
   }
 
-  /** [id, weight] pairs of the tier 2/3 characters unlocked by wave n (CONFIG.waves). */
   /** How many of this character are on the map or about to climb out. */
   countOf(type) {
     let n = 0;
@@ -212,7 +217,21 @@ export class Game {
   allowedType(type, pool = this.wavePool(this.wave)) {
     if (this.roomFor(type)) return type;
     const open = pool.filter(([k]) => this.roomFor(k));
-    return open.length ? weighted(open) : null;
+    return open.length ? this.pickFresh(open) : null;
+  }
+
+  /**
+   * A weighted pick that avoids the characters picked most recently (CONFIG.spawn.noRepeat),
+   * so the line-up keeps changing instead of the same face coming over and over.
+   */
+  pickFresh(pool) {
+    const keep = Math.min(CONFIG.spawn.noRepeat, pool.length - 1);
+    const recent = this.recent.slice(this.recent.length - keep);
+    const fresh = pool.filter(([k]) => !recent.includes(k));
+    const type = weighted(fresh.length ? fresh : pool);
+    this.recent.push(type);
+    if (this.recent.length > CONFIG.spawn.noRepeat) this.recent.shift();
+    return type;
   }
 
   /** A random entry of `kinds` that still has room, or null. */
@@ -221,15 +240,7 @@ export class Game {
     return open.length ? open[Math.floor(Math.random() * open.length)] : null;
   }
 
-  /** Telegraph the next queued intruder; if the map is full of every type, it waits in the queue. */
-  warnNext() {
-    const type = this.allowedType(this.queue[0]);
-    if (!type) return false;
-    this.queue.shift();
-    this.warn(type);
-    return true;
-  }
-
+  /** [id, weight] pairs of the tier 2/3 characters unlocked by wave n (CONFIG.waves). */
   wavePool(n) {
     const w = CONFIG.waves;
     return Object.entries(CHARACTERS)
@@ -237,21 +248,16 @@ export class Game {
       .map(([k, c]) => [k, w.poolBackbone[k] ?? (c.tier === 3 ? w.poolTier3Base + n * w.poolTier3PerWave : w.poolTier2Base + n * w.poolTier2PerWave)]);
   }
 
-  waveCleared() {
-    const n = this.wave;
-    let bonus = CONFIG.scoring.clearPerWave * n;
-    const acc = this.waveStats.taps ? this.waveStats.hits / this.waveStats.taps : 1;
-    let sub = tr('clearBonus', { n: bonus });
-    if (acc >= CONFIG.scoring.sharpshooterAccuracy) { bonus += CONFIG.scoring.sharpshooterPerWave * n; sub += ` · ${tr('sharp', { n: CONFIG.scoring.sharpshooterPerWave * n })}`; }
-    if (!this.waveStats.leaks) { bonus += CONFIG.scoring.sealedPerWave * n; sub += ` · ${tr('noLeaks', { n: CONFIG.scoring.sealedPerWave * n })}`; }
-    this.score += bonus;
-    this.hooks.onBanner?.(tr('cleared', { n }), sub);
-    sfx.cleared();
-    this.breakT = CONFIG.waves.breakTime;
+  /** 0..1, how much of the act-1 clock is spent (the spawn and speed ramps read this). */
+  rushK() {
+    return clamp(1 - this.clock / CONFIG.rush.rushTime, 0, 1);
   }
 
-  /** After the break between waves, the next wave starts. */
-  afterBreak() { this.nextWave(); }
+  /** One act-1 spawn tick: telegraph a fresh crook (room permitting). */
+  rushWarn() {
+    const pool = this.wavePool(1).filter(([id]) => this.roomFor(id));
+    if (pool.length) this.warn(this.pickFresh(pool));
+  }
 
   /** 0..1, how much of the combo window is left (for the HUD timer). */
   comboLeft() {
@@ -260,7 +266,8 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- spawning
-  spawnPoint() {
+  /** A random spawn point `d` (map units) outside the border; `dMin`/`dMax` default to CONFIG.spawn. */
+  spawnPoint(dMin = CONFIG.spawn.min, dMax = CONFIG.spawn.max) {
     const v = this.view;
     const m = CONFIG.spawn.viewMargin;
     for (let tries = 0; tries < CONFIG.spawn.tries; tries++) {
@@ -273,7 +280,7 @@ export class Game {
       let nx = -(edge.b[1] - edge.a[1]) / edge.len;
       let ny = (edge.b[0] - edge.a[0]) / edge.len;
       if (pointInPoly(BD, px + nx * CONFIG.spawn.normalProbe, py + ny * CONFIG.spawn.normalProbe)) { nx = -nx; ny = -ny; }
-      const d = rand(CONFIG.spawn.min, CONFIG.spawn.max);
+      const d = rand(dMin, dMax);
       const x = clamp(px + nx * d, v.minX + m, v.maxX - m);
       const y = clamp(py + ny * d, v.minY + m, v.maxY - m);
       if (pointInPoly(BD, x, y)) continue;
@@ -284,10 +291,12 @@ export class Game {
     return null;
   }
 
-  /** Pick a spawn point now and open a hole there; the intruder climbs out later. */
-  warn(type) {
-    const p = this.spawnPoint();
-    if (!p) return;
+  /**
+   * Open a hole at a spawn point (picked now unless `p` is given); the intruder
+   * climbs out later. Returns false when there is no valid point.
+   */
+  warn(type, p = this.spawnPoint()) {
+    if (!p) return false;
     const w = { type, p, t: CONFIG.spawn.warnTime };
     // The hole opens (pops) while the warning counts down — it replaced the old ring.
     w.hole = this.addHole(p.x, p.y, CHARACTERS[type], 'open');
@@ -297,13 +306,13 @@ export class Game {
       this.lastWarnSound = this.time;
       sfx.warn();
     }
+    return true;
   }
 
   /**
-   * `primary` = a normal wave spawn at a border spawn point (gets the fairness speed
-   * scaling and spawns its whole pack). Summons/splits pass `at` without `primary`.
-   * `emerge` = climb out of a hole; splitter children skip it (they come out of the
-   * kicked character, not out of the ground).
+   * `primary` = a telegraphed spawn at a border spawn point (gets the fairness
+   * speed scaling and spawns its whole pack). Pack members pass `at` without
+   * `primary`. `emerge` = climb out of a hole.
    */
   spawn(type, at = null, primary = !at, emerge = true) {
     const def = CHARACTERS[type];
@@ -314,22 +323,28 @@ export class Game {
     // time-to-border stays about the same as on a large screen (fair on phones).
     let fair = 1;
     if (primary) fair = clamp(Math.hypot(p.tx - p.x, p.ty - p.y) / ((CONFIG.spawn.min + CONFIG.spawn.max) / 2), CONFIG.spawn.fairnessMin, CONFIG.spawn.fairnessMax);
+    const R = CONFIG.rush;
     const e = {
       type, def,
       x: p.x, y: p.y, tx: p.tx, ty: p.ty, phase: 0,
       hp: def.hp, maxHp: def.hp, r: def.radius,
-      speed: def.speed * this.speedMul * fair * rand(CONFIG.spawn.speedJitterMin, CONFIG.spawn.speedJitterMax),
-      t: 0, seed: Math.random() * 10, hitFlash: 0, hop: 0, summonT: def.summons?.every ?? 0,
+      // act 1 speeds up over the rush (CONFIG.rush ramp) with the usual fair/jitter
+      speed: def.speed * lerp(R.speedStart, R.speedEnd, this.rushK()) * fair * rand(CONFIG.spawn.speedJitterMin, CONFIG.spawn.speedJitterMax),
+      t: 0, seed: Math.random() * 10, hitFlash: 0, hop: 0,
       home: { x: p.x, y: p.y }, facing: 1,
     };
-    if (emerge) this.emergeAt(e, p, def);
+    if (def.tier === 2) e.hp = e.maxHp = R.seniorTaps; // every senior leader takes the same kicks
     if (def.tier === 1) {
-      e.hp = e.maxHp = def.hp + this.mainCount * CONFIG.waves.mainHpPerAppearance; // tougher every appearance
-      this.mainCount++;
-      sfx.boss();
-      navigator.vibrate?.(80);
+      // act 2: Hasina — her kicks and speed grow with the gang that got in.
+      // Her speed is set by the length of her own walk, so the finale takes
+      // the same time on every screen (holes sit closer on narrow phones).
+      e.walk = this.walkToBorder(p);
+      e.hp = e.maxHp = R.mainTaps + R.tapsPerGang * this.gang.length;
+      e.speed = (e.walk / R.mainTime) * (1 + R.gangSpeedUp * this.gang.length);
     }
+    if (emerge) this.emergeAt(e, p, def);
     this.enemies.push(e);
+    if (def.tier === 1) this.spawnFollowers(e);
     // packs: spawn the rest of the group next to the first one
     if (primary && def.group > 1) {
       for (let i = 1; i < def.group; i++) {
@@ -340,6 +355,88 @@ export class Game {
         });
       }
     }
+  }
+
+  /** The crooks who got in earlier climb out of their own holes behind Hasina. */
+  spawnFollowers(main) {
+    this.followers = this.gang.map((type) => {
+      const def = CHARACTERS[type];
+      // Plain draw objects: `plain` skips the HP bar and name tag, they are
+      // never in `this.enemies` and can't be caught — a tap lands on Hasina.
+      return {
+        type, def, x: 0, y: 0, r: def.radius, hp: 1, maxHp: 1,
+        t: 0, seed: Math.random() * 10, hitFlash: 0, hop: 0, facing: 1, plain: true,
+      };
+    });
+    this.placeFollowers(main);
+    for (const f of this.followers) this.emergeAt(f, { x: f.x, y: f.y }, f.def);
+  }
+
+  /** Unit vector from Hasina's border target back through her (the hole side). */
+  behindDir(p) {
+    const dx = p.x - p.tx, dy = p.y - p.ty;
+    const d = Math.hypot(dx, dy) || 1;
+    return { x: dx / d, y: dy / d };
+  }
+
+  /**
+   * The gang stands two abreast behind Hasina (CONFIG.rush.follow*), kept on
+   * screen: where the view ends the back rows close up instead of walking off.
+   */
+  placeFollowers(m) {
+    const R = CONFIG.rush;
+    const u = this.behindDir(m);
+    const v = this.view;
+    const pad = CONFIG.spawn.viewMargin;
+    this.followers.forEach((f, i) => {
+      const back = R.followSpacing * (Math.floor(i / 2) + 1);
+      const side = (i % 2 ? 1 : -1) * R.followSide;
+      f.x = clamp(m.x + u.x * back - u.y * side, v.minX + pad, v.maxX - pad);
+      f.y = clamp(m.y + u.y * back + u.x * side, v.minY + pad, v.maxY - pad);
+      f.tx = m.tx; f.ty = m.ty; // so they flee back toward the hole when the run ends
+      f.home = { x: f.x + u.x, y: f.y + u.y };
+      f.facing = m.facing;
+    });
+  }
+
+  /**
+   * Map units from `p` along the straight line to its border target until the
+   * path first enters Bangladesh (the border bulges: that can be well before
+   * the target).
+   */
+  walkToBorder(p) {
+    const dx = p.tx - p.x, dy = p.ty - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const step = CONFIG.rush.walkProbe;
+    for (let s = step; s < d; s += step) {
+      if (pointInPoly(BD, p.x + (dx / d) * s, p.y + (dy / d) * s)) return s;
+    }
+    return d;
+  }
+
+  /**
+   * Where Hasina's hole opens: the candidate with the longest walk to the
+   * border and the most room behind it for her gang (on a portrait phone that
+   * is north of the border, where the map has spare height).
+   */
+  finalePoint() {
+    const R = CONFIG.rush;
+    const v = this.view;
+    const pad = CONFIG.spawn.viewMargin;
+    const need = R.followSpacing * (Math.ceil(this.gang.length / 2) + 0.5);
+    let best = null;
+    let bestScore = -1;
+    for (let i = 0; i < R.mainTries; i++) {
+      const p = this.spawnPoint(...R.mainDist);
+      if (!p) continue;
+      const u = this.behindDir(p);
+      // how far the line behind her can run before it leaves the screen
+      const roomX = u.x > 0 ? (v.maxX - pad - p.x) / u.x : u.x < 0 ? (v.minX + pad - p.x) / u.x : Infinity;
+      const roomY = u.y > 0 ? (v.maxY - pad - p.y) / u.y : u.y < 0 ? (v.minY + pad - p.y) / u.y : Infinity;
+      const score = Math.min(this.walkToBorder(p), R.mainDist[1]) + Math.min(roomX, roomY, need);
+      if (score > bestScore) { bestScore = score; best = p; }
+    }
+    return best;
   }
 
   /** True while the enemy is still climbing out of its spawn hole. */
@@ -397,7 +494,7 @@ export class Game {
         if (h.t < CONFIG.spawn.warnTime && Math.random() < 0.4) this.dirtFlick(h);
         // Its warning never matured (the run ended mid-telegraph): close up.
         if (h.t > CONFIG.spawn.warnTime + CONFIG.spawn.holeCloseTime * 2) { h.phase = 'close'; h.t = 0; }
-      } else if (h.phase === 'emerge' && (!h.e || h.e.emergeT <= 0 || !this.enemies.includes(h.e))) {
+      } else if (h.phase === 'emerge' && (!h.e || h.e.emergeT <= 0 || !(this.enemies.includes(h.e) || this.followers?.includes(h.e)))) {
         h.phase = 'close'; // enemy is out — or was caught before finishing the climb
         h.t = 0;
       }
@@ -440,9 +537,18 @@ export class Game {
       const hitR = Math.max(this.rpx(e.r) * CONFIG.input.hitRadiusMultiplier, CONFIG.input.minHitRadiusPx) * this.mods.tapRadius;
       if (d < hitR && d < bestD) { best = e; bestD = d; }
     }
+    // A tap that hits no one but lands on a gang member counts as a tap on Hasina.
+    if (!best && this.followers?.length) {
+      const main = this.enemies.find((e) => e.def.tier === 1);
+      if (main) {
+        for (const f of this.followers) {
+          const d = Math.hypot(this.sx(f.x) - px, this.sy(f.y) - py);
+          const hitR = Math.max(this.rpx(f.r) * CONFIG.input.hitRadiusMultiplier, CONFIG.input.minHitRadiusPx) * this.mods.tapRadius;
+          if (d < hitR && d < bestD) { best = main; bestD = d; }
+        }
+      }
+    }
     if (!best) {
-      if (this.combo > 0) this.floater(px, py, tr('comboLost'), '#ff8a8a', 0.6, true);
-      this.combo = 0;
       sfx.miss();
       this.ripple(px, py);
       return;
@@ -452,21 +558,24 @@ export class Game {
   }
 
   damage(e, amount, heroId = null) {
-    // A hit knocks it fully out of the hole (knockback/dash would leave it half-clipped).
+    // A hit knocks it fully out of the hole (knockback would leave it half-clipped).
     if (this.isEmerging(e)) this.emergeOut(e);
     e.hp -= amount;
     e.hitFlash = CONFIG.combat.hitFlashTime;
     if (e.hp > 0) {
       sfx.hit();
-      // knock back away from the border
-      const dx = e.x - e.tx, dy = e.y - e.ty;
-      const d = Math.hypot(dx, dy) || 1;
-      const kb = CONFIG.combat.knockback * this.mods.knockback;
-      e.x += (dx / d) * kb; e.y += (dy / d) * kb;
-      if (e.def.dash) { // jump sideways, so the next tap has to chase it
-        const side = Math.random() < 0.5 ? -1 : 1;
-        e.x += (-dy / d) * CONFIG.combat.dash * side; e.y += (dx / d) * CONFIG.combat.dash * side;
-        if (pointInPoly(BD, e.x, e.y)) { e.x -= (-dy / d) * CONFIG.combat.dash * 2 * side; e.y -= (dx / d) * CONFIG.combat.dash * 2 * side; }
+      if (e.def.tier === 1) {
+        // Hasina: each tap shoves her back toward her hole, never past it.
+        const dx = e.home.x - e.x, dy = e.home.y - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const kb = Math.min(CONFIG.rush.mainKnockback * e.walk, d);
+        e.x += (dx / d) * kb; e.y += (dy / d) * kb;
+      } else {
+        // crooks: knock back away from the border
+        const dx = e.x - e.tx, dy = e.y - e.ty;
+        const d = Math.hypot(dx, dy) || 1;
+        const kb = CONFIG.combat.knockback * this.mods.knockback;
+        e.x += (dx / d) * kb; e.y += (dy / d) * kb;
       }
       this.spawnKick(e, heroId);
       e.hop = 1; // little hop while being kicked back
@@ -480,49 +589,15 @@ export class Game {
     this.spawnKick(e, heroId);
     this.enemies.splice(this.enemies.indexOf(e), 1);
     this.spawnFleeing(e);
-    const oldMult = this.multiplier();
-    if (this.time - this.lastCatch < this.mods.comboWindow) this.combo++; else this.combo = 1;
-    this.lastCatch = this.time;
-    this.bestCombo = Math.max(this.bestCombo, this.combo);
-    const mult = this.multiplier();
-    let pts = e.def.points * mult;
-    const near = distToPoly(BD, e.x, e.y);
-    let label = `+${fmt(pts)}`;
-    const closeCall = near < CONFIG.scoring.closeCallDistance;
-    if (closeCall) {
-      pts += CONFIG.scoring.closeCallBonus; this.stats.closeCalls++; label = `+${fmt(pts)} ${tr('closeCall')}`;
-    }
-    const isMain = e.def.tier === 1;
-    if (isMain) this.stats.mains++;
+    if (e.def.tier === 1) { this.rushWin(e); return; } // act 2 is over: she went back down her hole
+    // Score is one number: crooks kicked out (CONFIG.rush).
+    const pts = e.def.tier === 2 ? CONFIG.rush.seniorScore : CONFIG.rush.smallScore;
     this.score += pts;
     this.stats.caught++;
-    this.floater(this.sx(e.x), this.sy(e.y) - 20, label, mult > 1 ? '#ffe15a' : '#ffffff', isMain ? 1.6 : 1);
-    this.burst(e.x, e.y, e.def.color, isMain ? 40 : 14);
-    playReact(e.def.clips?.defeat || e.def.sound || 'catch', this.combo, isMain);
-    if (mult > oldMult) sfx.combo();
-    if (closeCall) sfx.close();
-    if (isMain) { this.shake = 0.4; navigator.vibrate?.([40, 30, 40]); }
-    if (isMain && this.stats.mains >= CONFIG.classic.mainsToWin) { this.win(); return; }
-    if (Math.random() < (isMain ? 1 : CONFIG.powerups.dropChance + this.mods.dropBonus)) this.dropPowerup(e.x, e.y);
-    if (e.def.splits) this.split(e);
+    this.floater(this.sx(e.x), this.sy(e.y) - 20, `+${fmt(pts)}`, '#ffffff', 1);
+    this.burst(e.x, e.y, e.def.color, 14);
+    playReact(e.def.clips?.defeat || e.def.sound || 'catch', 0, false);
     this.quip(e); // "Ouch!" — the caught one gets a word (CONFIG.fun)
-  }
-
-  /** Splitters break into smaller intruders, pushed back a little from the border. */
-  split(e) {
-    const { into, n } = e.def.splits;
-    const kinds = Array.isArray(into) ? into : [into];
-    const dx = e.x - e.tx, dy = e.y - e.ty;
-    const d = Math.hypot(dx, dy) || 1;
-    for (let i = 0; i < n; i++) {
-      const side = (i - (n - 1) / 2) * CONFIG.combat.splitterSpacing;
-      const x = e.x + (dx / d) * CONFIG.combat.splitterPush + (-dy / d) * side;
-      const y = e.y + (dy / d) * CONFIG.combat.splitterPush + (dx / d) * side;
-      if (pointInPoly(BD, x, y)) continue;
-      // Splitter children come out of the kicked character: no hole, no emerge.
-      const kind = this.pickAllowed(kinds);
-      if (kind) this.spawn(kind, { x, y, tx: e.tx + (-dy / d) * side, ty: e.ty + (dx / d) * side }, false, false);
-    }
   }
 
   // Flee direction (normalised screen vector: from border target out to spawn home)
@@ -586,39 +661,23 @@ export class Game {
   }
 
   breach(e) {
-    // Tier 2 / 3: they get in, you lose points, the game goes on.
-    if (e.def.tier > 1) {
-      this.enemies.splice(this.enemies.indexOf(e), 1);
-      const lost = Math.min(penaltyOf(e.def), this.score);
-      this.score -= lost;
-      this.stats.leaked++; this.stats.lost += lost; this.waveStats.leaks++;
-      this.combo = 0;
-      this.leakFlash = 0.35;
-      this.shake = Math.max(this.shake, e.def.tier === 2 ? 0.3 : 0.15);
-      sfx.leak();
-      navigator.vibrate?.(50);
-      this.floater(this.sx(e.x), this.sy(e.y) - 20, lost ? `−${fmt(lost)} ${this.leakLabel()}` : this.leakLabel(), '#ff5a6a', e.def.tier === 2 ? 1.3 : 1);
-      this.burst(e.x, e.y, '#ff5a6a', 12);
-      if (--this.lives <= 0) this.gameOver('overrun', e); // too many got in: the border has fallen
-      return;
-    }
-    // Tier 1: a shield throws her back to where she started; otherwise game over.
-    if (this.shield > 0) {
-      this.shield--;
-      this.shake = 0.5;
-      this.flash = 0.3;
-      sfx.shield();
-      navigator.vibrate?.(120);
-      this.floater(this.sx(e.x), this.sy(e.y) - 20, tr('shieldBroken'), '#7cffb2', 1.3);
-      this.burst(e.x, e.y, '#7cffb2', 24);
-      e.x = e.home.x; e.y = e.home.y; e.phase = 0;
-      return;
-    }
     this.enemies.splice(this.enemies.indexOf(e), 1);
+    if (e.def.tier > 1) {
+      // Act 1: a crook that gets in costs nothing — it comes back behind Hasina.
+      this.gotIn++;
+      this.stats.leaked++;
+      if (this.gang.length < CONFIG.rush.gangMax) this.gang.push(e.type);
+      this.leakFlash = 0.35;
+      sfx.leak();
+      this.floater(this.sx(e.x), this.sy(e.y) - 20, tr('leaked'), '#ff5a6a', e.def.tier === 2 ? 1.3 : 1);
+      this.burst(e.x, e.y, '#ff5a6a', 12);
+      return;
+    }
+    // Act 2: Hasina got in — the run is lost, the score is kept.
     this.gameOver('main', e);
   }
 
-  /** The run is lost: Hasina got in ('main') or the last heart is gone ('overrun'). */
+  /** The run is lost: Hasina got in. */
   gameOver(reason, e) {
     this.reason = reason;
     this.breachAt = { x: e.x, y: e.y, def: e.def, type: e.type };
@@ -629,16 +688,36 @@ export class Game {
     setTimeout(() => this.hooks.onGameOver?.(this.summary()), 1100);
   }
 
-  /** Hasina was kicked out for the last time: she gives up, everyone still on the map runs. */
-  win() {
-    const K = CONFIG.classic;
+  /** Act 1 is over: the survivors run off and Hasina is announced. */
+  startGather() {
+    this.act = 'gather';
+    this.clock = CONFIG.rush.gatherTime;
+    this.warnings = []; // pending telegraphs are dropped; their holes close by themselves
+    for (const e of this.enemies) this.spawnFleeing(e); // neither scored nor "got in"
+    this.enemies = [];
+    this.hooks.onBanner?.(tr('kComing'), this.gang.length ? tr('kComingGang', { n: this.gang.length }) : tr('kComingSub'));
+    sfx.boss();
+    navigator.vibrate?.(80);
+  }
+
+  /** Act 2: Hasina's hole opens further out than the crooks' (CONFIG.rush.mainDist). */
+  startFinale() {
+    const p = this.finalePoint() || this.spawnPoint();
+    if (!p) { this.clock = 0.2; return; } // no free spot this instant: try again in a moment
+    this.act = 'finale';
+    this.warn(MAIN_ID, p);
+  }
+
+  /** Hasina is kicked back into her hole: the run is won. */
+  rushWin(e) {
+    const R = CONFIG.rush;
     this.won = true;
     this.reason = 'win';
-    this.score += K.winBonus + K.winPerLife * this.lives;
-    for (const e of this.enemies) { this.spawnFleeing(e); this.burst(e.x, e.y, e.def.color, 10); }
-    this.enemies = [];
-    this.warnings = [];
-    this.queue = [];
+    this.score += R.winBonus;
+    if (this.followers) {
+      for (const f of this.followers) this.spawnFleeing(f);
+      this.followers = null;
+    }
     const confetti = ['#ffe15a', '#ffd700', '#fff6c9', '#ffb4b4', '#7cffb2', '#6fd3ff'];
     for (let i = 0; i < confetti.length; i++) {
       const a = (i / confetti.length) * Math.PI * 2;
@@ -646,22 +725,36 @@ export class Game {
     }
     this.shake = 0.5;
     this.flash = 0.3;
-    this.hooks.onBanner?.(tr('kWinTitle'), tr('kWinSub'));
+    this.hooks.onBanner?.(tr('kRushWin'), tr('kRushWinSub'));
+    playReact(e.def.clips?.defeat || e.def.sound, 0, true);
     play('win');
     navigator.vibrate?.([60, 40, 60, 40, 120]);
     this.mode = 'over';
     setTimeout(() => this.hooks.onGameOver?.(this.summary()), 1800);
   }
 
-  leakLabel() { return tr('leaked'); }
+  /** The gang climbs out with Hasina, then keeps its place behind her. */
+  updateFollowers(dt) {
+    if (!this.followers?.length) return;
+    const m = this.enemies.find((e) => e.def.tier === 1);
+    if (!m) return;
+    for (const f of this.followers) {
+      f.t += dt; // keeps the walk cycle and bobbing alive
+      if (this.isEmerging(f)) { f.emergeT -= dt; if (f.emergeT <= 0) this.emergeOut(f); }
+    }
+    if (!this.isEmerging(m)) this.placeFollowers(m); // they stay by their holes until she walks
+  }
 
   summary() {
+    const R = CONFIG.rush;
     return {
-      score: this.score, wave: this.wave, bestCombo: this.bestCombo, ...this.stats,
-      mode: 'classic', hero: this.hero, mainTries: this.mainCount,
+      score: this.score, caught: this.stats.caught, gotIn: this.gotIn,
+      won: this.won, reason: this.reason, hero: this.hero, mode: 'classic',
+      wave: 1, mains: this.won ? 1 : this.stats.mains, // stats.mains keeps Catch 'Em's count
+      stars: R.stars.filter((th) => this.score >= th).length,
+      nextStar: R.stars.find((th) => this.score < th) ?? 0, // 0 = all three earned
       accuracy: this.stats.taps ? Math.round((this.stats.hits / this.stats.taps) * 100) : 0,
       intruderType: this.breachAt?.type ?? '',
-      won: this.won, reason: this.reason, lives: this.lives,
     };
   }
 
@@ -701,8 +794,8 @@ export class Game {
         f.traveled += Math.hypot(f.vx, f.vy) * dt;
       }
       this.fleeing = this.fleeing.filter((f) => f.traveled < CONFIG.kick.fleeDistancePx);
-      // Spawn holes age here too, so they keep opening/closing during the wave
-      // break (and pause freezes them, like the kicks above).
+      // Spawn holes age here too, so they keep opening/closing during the
+      // gather pause and after the run ends (pause freezes them, like the kicks).
       this.updateHoles(dt);
     }
   }
@@ -710,21 +803,22 @@ export class Game {
   updatePlay(dt) {
     this.time += dt;
     this.freezeT = Math.max(0, this.freezeT - dt);
-    if (this.time - this.lastCatch > this.mods.comboWindow) this.combo = 0;
 
-    // waves
-    if (this.breakT > 0) {
-      this.breakT -= dt;
-      if (this.breakT <= 0) this.afterBreak();
-    } else if (this.queue.length) {
+    // act clock: the rush countdown, then the short gather pause
+    this.clock -= dt;
+    if (this.clock <= 0) {
+      if (this.act === 'rush') this.startGather();
+      else if (this.act === 'gather') this.startFinale();
+    }
+
+    // act 1 spawning: one telegraph (sometimes two) on a shrinking interval
+    if (this.act === 'rush') {
       this.spawnT -= dt;
       if (this.spawnT <= 0) {
-        this.warnNext();
-        if (this.wave >= CONFIG.waves.doubleFromWave && this.queue.length && Math.random() < CONFIG.waves.doubleChance) this.warnNext();
-        this.spawnT = this.spawnInterval * rand(CONFIG.waves.jitterMin, CONFIG.waves.jitterMax);
+        this.rushWarn();
+        if (Math.random() < CONFIG.rush.doubleChance) this.rushWarn();
+        this.spawnT = lerp(CONFIG.rush.spawnStart, CONFIG.rush.spawnEnd, this.rushK()) * rand(CONFIG.waves.jitterMin, CONFIG.waves.jitterMax);
       }
-    } else if (!this.enemies.length && !this.warnings.length) {
-      this.waveCleared();
     }
 
     // telegraphed spawns become intruders
@@ -733,7 +827,7 @@ export class Game {
       if (w.t <= 0) { this.warnings.splice(this.warnings.indexOf(w), 1); this.spawn(w.type, w.p, true); }
     }
 
-    // power-ups expire
+    // power-ups expire (Catch 'Em only; the list stays empty in Kick Rush)
     for (const pu of this.powerups) pu.t += dt;
     this.powerups = this.powerups.filter((pu) => pu.t < pu.life);
 
@@ -743,8 +837,9 @@ export class Game {
       e.t += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.hop > 0) e.hop = Math.max(0, e.hop - dt / 0.25);
-      // Still climbing out of the hole: tappable, but no walking, summoning
-      // or breach checks until it is fully out.
+      // Still climbing out of the hole: tappable, but no walking or breach
+      // checks until it is fully out. Hasina walks the same way — straight
+      // at her border target (she never gets close enough to switch phases).
       if (this.isEmerging(e)) {
         e.emergeT -= dt;
         if (e.emergeT <= 0) this.emergeOut(e);
@@ -765,23 +860,14 @@ export class Game {
       e.x += vx * dt; e.y += vy * dt;
       if (Math.abs(vx) > 0.01) e.facing = vx < 0 ? -1 : 1;
       e.near = distToPoly(BD, e.x, e.y);
-      if (e.def.summons) {
-        e.summonT -= dt;
-        if (e.summonT <= 0) {
-          e.summonT = Math.max(CONFIG.spawn.summonMinInterval, e.def.summons.every - this.wave * CONFIG.spawn.summonSpeedupPerWave);
-          const kinds = e.def.summons.types;
-          const a = Math.random() * Math.PI * 2;
-          const kind = this.pickAllowed(kinds);
-          if (kind) this.spawn(kind, {
-            x: e.x + Math.cos(a) * CONFIG.spawn.summonSpread, y: e.y + Math.sin(a) * CONFIG.spawn.summonSpread, tx: e.tx + rand(-CONFIG.spawn.summonSpread, CONFIG.spawn.summonSpread), ty: e.ty + rand(-CONFIG.spawn.summonSpread, CONFIG.spawn.summonSpread),
-          });
-        }
-      }
       if (pointInPoly(BD, e.x, e.y)) {
         this.breach(e);
         if (this.mode !== 'playing') return;
       }
     }
+
+    // the gang keeps its place behind Hasina
+    this.updateFollowers(dt);
   }
 
   // ---------------------------------------------------------------- effects
@@ -854,12 +940,9 @@ export class Game {
     ctx.stroke(this.indiaPath);
     ctx.stroke(this.myPath);
 
-    // labels
+    // (Neighbour and sea name labels were removed 2026-12-05: the user wants a clean map.)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `600 ${Math.max(10, this.s * 0.11)}px system-ui, sans-serif`;
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    for (const l of LABELS) ctx.fillText(tr(`map.${l.key}`), this.sx(l.at[0]), this.sy(l.at[1]));
 
     // Bangladesh
     ctx.save();
@@ -920,8 +1003,11 @@ export class Game {
     // fleeing intruders (before live enemies)
     for (const f of this.fleeing) this.drawFleeing(f, t);
 
-    // intruders
-    for (const e of this.enemies) this.drawEnemy(e, t);
+    // intruders — in act 2 the gang joins the line-up behind Hasina (sorted by y)
+    const drawn = this.followers?.length
+      ? [...this.enemies, ...this.followers].sort((a, b) => a.y - b.y)
+      : this.enemies;
+    for (const e of drawn) this.drawEnemy(e, t);
 
     // kicks (hero pops up behind the intruder, on top)
     for (const k of this.kicks) this.drawKick(k);
@@ -962,9 +1048,11 @@ export class Game {
       ctx.font = `800 ${16 * f.scale}px system-ui, sans-serif`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-      ctx.strokeText(f.text, f.x, f.y);
+      const half = ctx.measureText(f.text).width / 2 + 6;
+      const fx = clamp(f.x, half, Math.max(half, this.w - half)); // whole text on screen, also at the edges
+      ctx.strokeText(f.text, fx, f.y);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
+      ctx.fillText(f.text, fx, f.y);
     }
     ctx.globalAlpha = 1;
 
@@ -1005,9 +1093,12 @@ export class Game {
     this.hintText(tr('tapHint'), this.sx(e.x), this.sy(e.y) - this.rpx(e.r) - 22 - Math.abs(Math.sin(t * 6)) * 8);
   }
 
-  hintText(text, x, y) {
+  /** `scale` = the canvas scale it is drawn under (a pulsing hint), so the screen clamp stays right. */
+  hintText(text, x, y, scale = 1) {
     const { ctx } = this;
     ctx.font = `800 18px system-ui, sans-serif`;
+    const half = (ctx.measureText(text).width / 2) * scale + 6;
+    x = clamp(x * scale, half, Math.max(half, this.w - half)) / scale; // keep the whole hint on screen
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.7)';
     ctx.strokeText(text, x, y);
     ctx.fillStyle = '#ffe15a';
@@ -1119,24 +1210,39 @@ export class Game {
     ctx.restore();
   }
 
-  /** Big HP bar for the main target, just under the HUD. */
+  /** Hasina's HP bar under the HUD while she is on the map (act 2). */
   drawBossBar() {
     const boss = this.enemies.find((e) => e.def.tier === 1);
     if (!boss || this.mode === 'menu') return;
-    const { ctx } = this;
-    const bw = Math.min(360, this.w - 40), bh = 12;
-    const x = (this.w - bw) / 2, y = this.insets.top + 4;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(x - 2, y - 2, bw + 4, bh + 4);
-    ctx.fillStyle = '#ffd700';
-    ctx.fillRect(x, y, bw * Math.max(0, boss.hp / boss.maxHp), bh);
-    ctx.font = '800 11px system-ui, sans-serif';
-    ctx.fillStyle = '#000';
-    ctx.fillText(`${boss.def.emoji} ${tr(`char.${boss.type}`)} · ${fmt(Math.max(0, boss.hp))}/${fmt(boss.maxHp)}`, this.w / 2, y + bh / 2 + 1);
+    this.drawBar(boss.hp / boss.maxHp, '#d9a400', tr('kBossBar', { n: Math.max(0, boss.hp) }));
   }
+
+  /** The bar under the HUD (both modes): `fill` 0–1, white label readable on the full and the empty part. */
+  drawBar(fill, color, label) {
+    const { ctx } = this;
+    const bw = Math.min(360, this.w - 40), bh = 18;
+    const x = (this.w - bw) / 2, y = this.insets.top + 4;
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillRect(x - 2, y - 2, bw + 4, bh + 4);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, bw * clamp(fill, 0, 1), bh);
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.strokeText(label, this.w / 2, y + bh / 2 + 1);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(label, this.w / 2, y + bh / 2 + 1);
+  }
+
+  /** Kick Rush shows no stealth flicker; Catch 'Em overrides the getter. */
+  get usesStealth() { return false; }
 
   /** Opacity of a character (stealth ones fade in and out). */
   stealthAlpha(e) {
+    if (!this.usesStealth) return 1;
     return e.def.stealth ? 0.25 + 0.75 * Math.max(0, Math.sin(e.t * 2.2 + e.seed)) ** 2 : 1;
   }
 
@@ -1222,7 +1328,7 @@ export class Game {
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       }
       // HP bar above the sprite top (once it is fully out of the hole).
-      if (!emerging && e.maxHp > 1) {
+      if (!emerging && !e.plain && e.maxHp > 1) {
         const bw = r * 2, bh = 5;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
         ctx.fillRect(x - bw / 2, feetY - h - 11, bw, bh);
@@ -1230,7 +1336,7 @@ export class Game {
         ctx.fillRect(x - bw / 2, feetY - h - 11, bw * (e.hp / e.maxHp), bh);
       }
       // Name tag below the feet (once it is fully out of the hole).
-      if (!emerging && e.def.tier <= 2) {
+      if (!emerging && !e.plain && e.def.tier <= 2) {
         ctx.font = `700 ${Math.max(9, r * 0.45)}px system-ui, sans-serif`;
         ctx.fillStyle = '#fff';
         ctx.fillText(tr(`char.${e.type}`).toUpperCase(), x, feetY + 10);
@@ -1256,7 +1362,7 @@ export class Game {
     }
 
     // HP bar
-    if (!emerging && e.maxHp > 1) {
+    if (!emerging && !e.plain && e.maxHp > 1) {
       const bw = r * 2, bh = 5;
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.fillRect(x - bw / 2, y - r - 11, bw, bh);
@@ -1264,7 +1370,7 @@ export class Game {
       ctx.fillRect(x - bw / 2, y - r - 11, bw * (e.hp / e.maxHp), bh);
     }
     // name tag
-    if (!emerging && e.def.tier <= 2) {
+    if (!emerging && !e.plain && e.def.tier <= 2) {
       ctx.font = `700 ${Math.max(9, r * 0.45)}px system-ui, sans-serif`;
       ctx.fillStyle = '#fff';
       ctx.fillText(tr(`char.${e.type}`).toUpperCase(), x, y + r + 10);

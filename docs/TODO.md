@@ -14,10 +14,22 @@ you notice but don't fix. The longer feature wishlist is in README.md → "Roadm
 - [ ] Power-up descriptions in the how-to ("Freezes everyone for 4s") show base values,
       not values boosted by the Cold Storage perk.
 - [ ] Gameplay pass 1 (warnings, perks, splitter) not yet balance-tested on a real phone.
-- [ ] No automated tests. Pure logic (map geometry, `multiplier`, `isMainWave`, wave
-      formulas) could be unit-tested with `node --test` without a build step.
-- [ ] `spawnPoint()` can return `null` after 40 tries, silently dropping that intruder
-      (wave still clears). Unlikely, but worth knowing when tuning spawn constants.
+- [ ] No automated tests. Pure logic (map geometry, `multiplier`, `pickFresh`, the rush
+      ramps) could be unit-tested with `node --test` without a build step.
+- [ ] `spawnPoint()` can return `null` after 40 tries, silently dropping that intruder.
+      Unlikely, but worth knowing when tuning spawn constants.
+
+## PLAN-v4 build (2026-12-05)
+- [ ] Play-test Kick 'Em on a real phone: star thresholds (`CONFIG.rush.stars` 40/70/100),
+      spawn ramp, finale (`mainTime` 6 s, `mainKnockback`, `tapsPerGang`, `gangSpeedUp`). The
+      numbers come from bot runs only.
+- [ ] Play-test the Catch 'Em finale on a real phone: tug with 8 holders needs about 4 taps/s
+      to hold (`finale.baseResist/holdResist`); parade speed; does the line read well.
+- [ ] After Hasina gets in (Kick 'Em) her gang just stands there until the result screen;
+      they could run in after her.
+- [ ] Sound: the user still decides about the generated non-voice effects and Quader's crow
+      (PLAN-v4 section 3); the shot list for the user's own clips is in the plan.
+- [ ] `js/map.js` still exports `LABELS` and `SEA` (unused).
 
 ## v2 follow-ups
 - [ ] Full-body sprite sizing (`CONFIG.sprites.heightMul/feetOffset`) was only tested with a

@@ -6,7 +6,10 @@
 
 export const CONFIG = {
   layout: {
-    pad: 0.7, // map units of "India" kept visible around Bangladesh
+    padX: 1.3, // map units of India kept visible left and right of Bangladesh (phones are width-limited: this sets the map size)
+    padTop: 1.0, // map units kept above Bangladesh (most crooks come from the north)
+    padBottom: 0.6, // map units kept below (open sea, nothing happens there)
+    anchorY: 0.56, // 0–1, where Bangladesh's centre sits in the play area when there is spare height (0.5 = middle)
     hudTop: 64, // px, HUD inset at the top
     hudBottom: 90, // px, HUD inset at the bottom
     minRadiusPx: 15, // px, minimum rendered radius so targets stay tappable
@@ -27,6 +30,7 @@ export const CONFIG = {
     holeCloseTime: 0.35, // s, the spawn hole shrinks shut after the enemy is out
     holeMinPx: 34, // px, minimum spawn-hole width
     holeSizeMul: 2.4, // multiplier, spawn-hole width = character radius (px) × this
+    noRepeat: 7, // count, a character does not come again until this many others have appeared
     maxSameType: 2, // count, at most this many of the same character on the map at once (Hasina excluded)
     packSpread: 0.12, // map units, pack members spawn this far from the leader
     packTargetJitter: 0.1, // map units, pack target jitter around the leader target
@@ -37,49 +41,48 @@ export const CONFIG = {
     targetInset: 0.05, // map units, border target sits this far inside the border
   },
   waves: {
-    countBase: 6, // count, base intruders per wave (count = base + floor(perWave·n))
-    countPerWave: 2.2, // count per wave, added per wave number
-    intervalBase: 1.25, // s, base spawn interval (interval = base·decay^(n−1))
-    intervalDecay: 0.9, // multiplier, spawn interval decay per wave
-    intervalMin: 0.26, // s, minimum spawn interval
     jitterMin: 0.7, // multiplier, lower spawn interval jitter
     jitterMax: 1.3, // multiplier, upper spawn interval jitter
-    speedBase: 1.1, // multiplier, base speed multiplier (speedMul = base + perWave·(n−1))
-    speedPerWave: 0.08, // multiplier per wave, speed growth per wave
-    speedMax: 2.3, // multiplier, maximum speed multiplier
-    doubleFromWave: 3, // wave, double spawns start from this wave
-    doubleChance: 0.3, // probability, chance of a second spawn in the same tick
     firstSpawnDelay: 1.2, // s, delay before the first spawn of a wave
-    breakTime: 2.4, // s, break between waves
-    poolBackbone: { nazmul: 4, zakir: 4, momotaz: 2 }, // id -> fixed weight, still subject to unlock
+    poolBackbone: {}, // id -> fixed weight (empty since 2026-12-05: nobody dominates the mix)
     poolTier3Base: 1, // weight, tier-3 pool weight base (base + perWave·n)
     poolTier3PerWave: 0.3, // weight per wave, tier-3 pool weight growth
     poolTier2Base: 0.8, // weight, tier-2 pool weight base (base + perWave·n)
     poolTier2PerWave: 0.28, // weight per wave, tier-2 pool weight growth
     warnThrottle: 0.25, // s, minimum interval between spawn-warning sounds
-    mainEvery: 3, // waves, main target every Nth wave
-    mainFromWave: 12, // wave, from this wave the main target comes more often
-    mainEveryLate: 2, // waves, main target every Nth wave from mainFromWave
     mainHpPerAppearance: 5, // hp, extra main-target hp per appearance
   },
-  // Kick 'Em (classic) run rules: how it is lost and won.
-  classic: {
-    lives: 5, // hearts; every senior/small leader that gets in costs one, 0 = overrun
-    mainsToWin: 3, // kick Hasina out this many times and she gives up: you win
-    winBonus: 1000, // points for winning
-    winPerLife: 200, // points per heart left when you win
-    winMinRank: 4, // a win is at least this share rank
+  // Kick 'Em since PLAN-v4 ("Kick Rush"): a 45 s rush, then Hasina. Score = crooks kicked out.
+  rush: {
+    rushTime: 45, // s, act 1 (the clock)
+    spawnStart: 1.0, // s between spawns at the start of act 1
+    spawnEnd: 0.38, // s between spawns at the end of act 1 (linear in between)
+    doubleChance: 0.15, // probability that a spawn tick brings a second crook
+    speedStart: 1.0, // × def.speed at the start of act 1
+    speedEnd: 1.55, // × def.speed at the end of act 1 (linear in between)
+    smallScore: 1, // score for a small leader (1 tap)
+    seniorTaps: 3, // taps every senior leader takes
+    seniorScore: 3, // score for a senior leader
+    gangMax: 8, // at most this many who got in come back behind Hasina
+    gatherTime: 1.6, // s between the clock reaching 0 and Hasina's hole opening
+    mainDist: [1.1, 1.3], // map units from the border where Hasina's hole opens
+    mainTaps: 20, // taps to kick Hasina out with an empty gang
+    tapsPerGang: 2, // extra taps per gang member
+    mainTries: 40, // candidate holes tried for Hasina; the one with the longest walk and most room for the gang wins
+    walkProbe: 0.03, // map units, step used to measure her real walk to the border
+    mainTime: 6, // s she needs from her hole to the border if nobody kicks her (same on every screen)
+    gangSpeedUp: 0.06, // × faster per gang member (time = mainTime ÷ (1 + this × gang))
+    mainKnockback: 0.04, // share of her walk each kick pushes her back (never past her hole)
+    followSpacing: 0.26, // map units between the rows of the gang behind her
+    followSide: 0.14, // map units left/right of her line (the gang stands two abreast)
+    winBonus: 25, // score for kicking Hasina out
+    stars: [40, 70, 100], // score for 1 / 2 / 3 stars
   },
+  // (Old wave rules, kept until the Kick Rush rework is approved.)
   scoring: {
     comboWindow: 1.5, // s, window between catches to keep a combo
     multiplierStep: 5, // count, catches per multiplier step
     multiplierMax: 5, // multiplier, maximum combo multiplier
-    closeCallDistance: 0.12, // map units, border distance that counts as a close call
-    closeCallBonus: 25, // points, close-call bonus
-    clearPerWave: 50, // points per wave, wave-clear bonus (bonus = perWave·n)
-    sharpshooterPerWave: 25, // points per wave, sharpshooter bonus (bonus = perWave·n)
-    sharpshooterAccuracy: 0.9, // ratio, accuracy needed for the sharpshooter bonus
-    sealedPerWave: 30, // points per wave, no-leaks bonus (bonus = perWave·n)
   },
   input: {
     hitRadiusMultiplier: 1.25, // multiplier, expands the enemy radius for taps
@@ -88,13 +91,10 @@ export const CONFIG = {
   },
   combat: {
     knockback: 0.035, // map units, push-back when a tough intruder is hit
-    dash: 0.16, // map units, sideways dash distance when hit
     dangerDistance: 0.18, // map units, distance at which an intruder is dangerous
     phaseSwitchDistance: 0.03, // map units, switch phase this close to the border target
     wobbleFrequency: 5, // rad/s, wobble sine frequency
     wobbleAmplitude: 0.8, // multiplier, wobble sideways amplitude (× speed)
-    splitterPush: 0.1, // map units, splitter children pushed back from the border
-    splitterSpacing: 0.14, // map units, splitter children spacing
     hitFlashTime: 0.15, // s, white hit-flash duration
   },
   powerups: {
@@ -143,7 +143,7 @@ export const CONFIG = {
   audio: {
     musicVolume: 0.35, // volume, music track volume
     sfxVolume: 1, // volume, multiplier on file-playback volume
-    tauntGap: 2.2, // s between the starts of two taunt lines of a character with `clips.taunt` (Hasina)
+    tauntGap: 0.25, // s of silence between the end of one taunt line and the start of the next (Hasina's `clips.taunt`)
     reactGap: 0.9, // s, minimum time between two voiced crook reactions (synth in between)
     ownReactChance: 0.7, // 0–1, how often a character with its own sound uses it instead of the pool
   },
@@ -191,6 +191,25 @@ export const CONFIG = {
     sneakSpeed: 0.22, sneakSpeedPerLevel: 0.02,             // map units/s
     gotInRadius: 0.3,       // map units from Dhaka = got in
     lives: 3,
+    // PLAN-v4 finale: when Hasina arrives everyone lines up behind her; roped, they hold her back.
+    finale: {
+      joinDelay: [0.1, 0.3], // s, each crook reacts after a random delay in this range
+      joinTime: 0.35, // s, the dash to its place: the line stands before she is out of her hole
+      followSpeed: 1.6, // map units/s keeping its place in the line while she walks
+      tries: 30, // candidate holes for her; the one with the most room behind it for the line wins
+      paradeTries: 12, // waypoints sampled per leg of her walk (the one furthest along the border wins)
+      paradeLeg: 6, // s at most on one leg before she picks the next
+      maxFollowers: 8, // more than this run off
+      spacing: 0.3, // map units between members of the line
+      trailStep: 0.04, // map units Hasina moves between two recorded trail points
+      mainSpeed: 0.28, // map units/s, Hasina with the line behind her (slower than L.mainSpeed)
+      assistPx: 44, // px, a tap this close to a follower throws at Hasina
+      baseResist: 0.55, // × normal pull-back with no holders
+      holdResist: 0.08, // + this per crook holding on
+      holdSpacing: 0.24, // map units between holders in the chain
+      dropPoints: 20, // points when a holder loses grip
+      spotlightPx: 46, // px radius of the spotlight under Hasina
+    },
     // Hasina
     mainAfterLocked: 12,    // lockups before she can appear
     mainDelay: [4, 12],     // s random delay before she appears
@@ -202,8 +221,8 @@ export const CONFIG = {
   },
   // Share loop (js/share.js, PLAN-v3 phase 1).
   share: {
-    // rank index = number of thresholds reached; classic counts crooks caught, lasso counts lockups
-    ranksClassic: [10, 30, 60, 100, 160],
+    // rank index = number of thresholds reached; Kick Rush counts the score, lasso counts lockups
+    ranksClassic: [15, 35, 60, 85, 110],
     ranksLasso: [5, 12, 20, 30, 45],
     lassoWinMinRank: 4, // winning Rope 'Em! gives at least this rank
     url: 'https://mrashidbd.github.io/hasina-game/', // canonical URL printed on cards / used in share links

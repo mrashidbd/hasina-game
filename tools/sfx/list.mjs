@@ -9,12 +9,6 @@ export const TTS_MODEL = 'eleven_v3'; // supports Bengali and [tags] for deliver
 
 export const LIST = [
   // ---- generic crook reactions (random pick when hit / roped / jailed) ----
-  { out: 'react/ouch1', kind: 'sfx', dur: 0.5, text: 'Cartoon man yelps "ow!" in pain, short, funny, dry studio recording' },
-  { out: 'react/ouch2', kind: 'sfx', dur: 0.5, text: 'Cartoon man squeals a high-pitched "eek!" in surprise, short, funny, dry studio recording' },
-  { out: 'react/oof', kind: 'sfx', dur: 0.5, text: 'Cartoon man grunts "oof!" as if hit in the belly, short, funny, dry studio recording' },
-  { out: 'react/aah', kind: 'sfx', dur: 0.7, text: 'Cartoon man screams "aaah!" while being flung away, comedic, dry studio recording' },
-  { out: 'react/waa', kind: 'sfx', dur: 0.8, text: 'Grown man crying like a baby, one short comedic "waaah" wail, dry studio recording' },
-  { out: 'react/bachao', kind: 'tts', voice: 'charlie', text: '[screaming] বাঁচাও! বাঁচাও!' },
   // ---- game effects (assets/sfx/game/<sound id>) ----
   { out: 'game/throw', kind: 'sfx', dur: 0.5, text: 'Lasso rope thrown through the air, fast whoosh, cartoon, no background' },
   { out: 'game/cinch', kind: 'sfx', dur: 0.5, text: 'Rope loop pulled tight around something with a quick zip and a soft thump, cartoon' },

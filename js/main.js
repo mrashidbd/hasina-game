@@ -1,6 +1,6 @@
 import { Game } from './game.js';
 import { LassoGame } from './lasso.js';
-import { CHARACTERS, POWERUPS, TIERS } from './data/enemies.js';
+import { CHARACTERS, POWERUPS } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
 import { unlockAudio, isMuted, setMuted, play as playSound, playMusic, stopMusic } from './audio.js';
 import { t, fmt, getLang } from './i18n.js';
@@ -37,7 +37,10 @@ document.addEventListener('click', (e) => {
 });
 
 // ----- HUD
-const hud = { locked: $('locked'), lives: $('lives'), score: $('score'), wave: $('wave'), combo: $('combo'), comboBar: $('comboBar'), shield: $('shield') };
+const hud = {
+  locked: $('locked'), lives: $('lives'), score: $('score'), wave: $('wave'), combo: $('combo'),
+  comboBar: $('comboBar'), shield: $('shield'), time: $('time'), gotIn: $('gotIn'),
+};
 const lastHud = {};
 function setText(el, key, v) { if (lastHud[key] !== v) { lastHud[key] = v; el.textContent = v; } }
 function onHud(g) {
@@ -49,6 +52,11 @@ function onHud(g) {
   if (lastHud.comboBar !== left) { lastHud.comboBar = left; hud.comboBar.style.width = left; }
   setText(hud.shield, 'shield', '🛡️'.repeat(g.shield));
   if (g instanceof LassoGame) setText(hud.locked, 'locked', fmt(g.locked));
+  else {
+    // Kick 'Em (Kick Rush): the act-1 clock (0 once the finale starts) and the "got in" count
+    setText(hud.time, 'time', fmt(g.act === 'rush' ? Math.max(0, Math.ceil(g.clock)) : 0));
+    setText(hud.gotIn, 'gotIn', fmt(g.gotIn));
+  }
   setText(hud.lives, 'lives', '❤️'.repeat(Math.max(0, g.lives)) + '🖤'.repeat(g.maxLives - Math.max(0, g.lives)));
   if (g.mode === 'playing') {
     playMusic(g.enemies.some((e) => e.def.tier === 1) ? 'boss' : 'game');
@@ -68,7 +76,8 @@ function onBanner(title, sub) {
 }
 
 /** Save a run's score if it beats the stored best. Returns [isRecord, previousBest]. */
-const bestKey = (m) => (m === 'lasso' ? 'kto-best-lasso' : 'kto-best');
+// 'kto-best' holds the old wave-based Kick 'Em scores, not comparable with Kick Rush.
+const bestKey = (m) => (m === 'lasso' ? 'kto-best-lasso' : 'kto-best-rush');
 function saveBest(score, wave) {
   const best = store.get(bestKey(mode), { score: 0, wave: 0 });
   const isRecord = score > best.score;
@@ -120,9 +129,7 @@ function renderOver() {
   if (!s) return;
   const title = $('overTitle');
   title.classList.remove('good', 'bad');
-  const who = s.intruderType ? t(`char.${s.intruderType}`) : '';
   $('overHeadline').textContent = headline(s);
-  $('overRank').textContent = t('rank')[rankOf(s)];
   const vs = $('overVs');
   if (challenge && challenge.mode === s.mode) {
     const beaten = s.score > challenge.score;
@@ -134,19 +141,25 @@ function renderOver() {
   if (s.mode === 'lasso') {
     title.textContent = s.won ? t('lWinTitle') : t('lLostTitle');
     title.classList.add(s.won ? 'good' : 'bad');
+    $('overRank').textContent = t('rank')[rankOf(s)];
     $('overReason').textContent = s.won ? t('lWinReason', { time: s.time }) : t('lOverSneak');
     $('overStats').innerHTML = [
       ['sLocked', fmt(s.locked)], ['sLevel', fmt(s.level)],
       ['sLives', '❤️'.repeat(s.lives) || fmt(0)], ['sBest', fmt(lastBest)],
     ].map(([k, v]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
   } else {
-    title.textContent = s.won ? t('kWinTitle') : s.reason === 'overrun' ? t('kOverrunTitle') : t('overClassic');
+    // Kick 'Em "Kick Rush": the run ended with Hasina kicked out (win) or in (loss)
+    title.textContent = s.won ? t('kRushWin') : t('kRushLose');
     title.classList.add(s.won ? 'good' : 'bad');
-    $('overReason').textContent = s.won ? t('kWinReason', { n: s.mains })
-      : s.reason === 'overrun' ? t('kOverrunReason', { wave: s.wave }) : t('breachReason', { who, wave: s.wave });
+    // the hint line: what to go for next time
+    $('overReason').textContent = !s.won ? (s.gotIn ? t('kLoseGang', { n: s.gotIn }) : t('kLoseSolo'))
+      : s.nextStar ? t('kNextStar', { n: s.nextStar }) : t('kAllStars');
+    // stars sit next to the rank: earned ⭐, missed ☆
+    const stars = '⭐'.repeat(s.stars ?? 0) + '☆'.repeat(Math.max(0, 3 - (s.stars ?? 0)));
+    $('overRank').textContent = `${stars} ${t('rank')[rankOf(s)]}`;
     $('overStats').innerHTML = [
-      ['sCaught', fmt(s.caught)], ['sMain', fmt(s.mains)],
-      ['sLives', '❤️'.repeat(Math.max(0, s.lives)) || fmt(0)], ['sBest', fmt(lastBest)],
+      ['sKicked', fmt(s.caught)], ['sGotIn', fmt(s.gotIn)],
+      ['sHasina', t(s.won ? 'sHasinaOut' : 'sHasinaIn')], ['sBest', fmt(lastBest)],
     ].map(([k, v]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
   }
   scheduleCardPreview();
@@ -183,10 +196,10 @@ function setMode(m) {
 }
 
 function updateBest() {
-  const best = store.get('kto-best', { score: 0, wave: 0 });
+  const best = store.get('kto-best-rush', { score: 0 });
   const bestL = store.get('kto-best-lasso', { score: 0, wave: 0 });
   const lines = [];
-  if (best.score) lines.push(t('best', { score: best.score, wave: best.wave }));
+  if (best.score) lines.push(t('best', { score: best.score }));
   if (bestL.score) lines.push(t('bestLasso', { score: bestL.score, wave: bestL.wave }));
   $('bestLine').innerHTML = lines.length ? lines.join('<br>') : t('noBest');
 }
@@ -325,16 +338,16 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.title = t('title');
   for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
-  $('rules').innerHTML = t('rules').map((li) => `<li>${li}</li>`).join('');
   $('lRules').innerHTML = t('lRules').map((li) => `<li>${li}</li>`).join('');
+  $('rules').innerHTML = t('kRules').map((li) => `<li>${li}</li>`).join('');
   $('roster').innerHTML = [1, 2, 3].map((tier) => {
-    const note = TIERS[tier].gameOver ? t('tier1Note') : t('tierPenalty', { n: TIERS[tier].penalty });
+    const note = t(`tierNote${tier}`); // what the tier means in each mode
     const rows = Object.entries(CHARACTERS).filter(([, c]) => c.tier === tier).map(([k, c]) => {
       const spr = getSprite(c, 'idle'); // falls back to the walk pose
       const face = spr ? `<img src="${spr.src}" alt="">` : c.emoji;
       const style = spr ? '' : ` style="background:${c.color}"`;
       return `<div class="row"><span class="face"${style}>${face}</span>
-      <span class="nm">${t(`char.${k}`)}<small>${t(`trait.${k}`)} · ${c.hp > 1 ? t('taps', { n: `${fmt(c.hp)}+` }) : t('tap1')}${c.unlock > 1 ? ` · ${t('fromWave', { n: c.unlock })}` : ''}</small></span>
+      <span class="nm">${t(`char.${k}`)}<small>${t(`trait.${k}`)}</small></span>
       <b>${fmt(c.points)} <small>${t('pts')}</small></b></div>`;
     }).join('');
     return `<div class="tier t${tier}"><div class="tierHead"><span>${t(`tier${tier}`)}</span><em>${note}</em></div>${rows}</div>`;

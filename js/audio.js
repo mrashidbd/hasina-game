@@ -151,21 +151,22 @@ function ownClip(id) {
   return pick;
 }
 
-let tauntAt = -1e9; // ctx time the last taunt line started
+let tauntAt = -1e9; // ctx time the next taunt line may start (end of the last one + the gap)
 let tauntI = 0;
 /**
- * The next of a character's taunt lines, in order, at most one every CONFIG.audio.tauntGap s.
+ * The next of a character's taunt lines, in order, back to back: CONFIG.audio.tauntGap s after the last one ended.
  * Called every frame while she is on the map, so the lines keep coming with a short pause.
  */
 export function playTaunt(ids) {
-  if (muted || !ctx || ctx.currentTime - tauntAt < CONFIG.audio.tauntGap) return;
+  if (muted || !ctx || ctx.currentTime < tauntAt) return;
   const loaded = ids.filter((c) => buffers.has(c));
   if (!loaded.length) return;
-  tauntAt = ctx.currentTime;
-  play(loaded[tauntI++ % loaded.length]);
+  const clip = loaded[tauntI++ % loaded.length];
+  tauntAt = ctx.currentTime + buffers.get(clip).duration + CONFIG.audio.tauntGap;
+  play(clip);
 }
 /** The defeat line cuts the taunts off for a moment (it must not be talked over). */
-export function hushTaunts() { if (ctx) tauntAt = ctx.currentTime; }
+export function hushTaunts() { if (ctx) tauntAt = ctx.currentTime + 2; }
 
 /**
  * A crook's reaction when kicked or jailed: one of the character's own clips when it has any

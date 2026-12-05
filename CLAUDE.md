@@ -9,8 +9,10 @@ static PWA. Two modes: **Catch 'Em** (primary; internal id `lasso`, formerly "Ro
 **Kick 'Em** (the original tap-defense; internal id `classic`, formerly "Keep Them Out"). The
 game is named **No Entry!** (logo: `icons/logo.webp`). A simplified map of Bangladesh is in the centre of the screen; intruders
 spawn on the India side of the border and walk toward Dhaka. The player taps them
-before they cross. The tier-1 character (Hasina) getting in ends the game; tier 2/3
-characters getting in cost points and a heart (Kick 'Em: 5 hearts; kick Hasina out 3 times to win).
+before they cross. **Kick 'Em** ("Kick Rush" rules since 2026-12-05): 45 seconds of crooks
+(score = crooks kicked out), then Hasina comes with everyone who got in as her gang; kick her
+back to win. **Catch 'Em**: rope crooks into the jail, 3 sneak-ins end the run; after 12
+lockups Hasina arrives with all crooks lined up behind her, and jailing her wins.
 The menu says "Caught Studio Bangla presents" (the user's studio; logo `icons/studio-logo.webp`).
 
 - Player-facing overview, game rules, point tables: `README.md`
@@ -35,10 +37,11 @@ There is no test suite. Quick syntax check of every module:
 for f in js/*.js sw.js; do node --check "$f"; done
 ```
 In the browser console, `window.__game` is the live `Game` instance (e.g.
-`__game.shield = 3`, `__game.wave = 11; __game.nextWave()`,
-`__game.spawn('hasina')`, `__game.wave = 4; __game.waveCleared()` → upgrade screen).
+`__game.clock = 3` → Hasina's finale in 3 s, `__game.gang = ['nazmul', 'quader']` before
+that gives her a gang, `__game.spawn('nazmul')`).
 `__game` is the game of the active mode; in Catch 'Em mode try `__game.locked = 12`
-(Hasina gets scheduled), `__game.startSneak()`, `__game.lives = 1`, `__game.mainT = 29`.
+(Hasina gets scheduled; `__game.mainAt = 0.1` brings her now), `__game.startSneak()`,
+`__game.lives = 1`, `__game.mainT = 29`.
 If the Chrome extension isn't available, a headless Chromium from the Playwright cache
 (`~/.cache/ms-playwright/chromium_headless_shell-*`) driven over CDP with Node's built-in
 `WebSocket` works for screenshots and `Runtime.evaluate` checks (no npm install needed).
@@ -52,9 +55,9 @@ Application → "Update on reload", otherwise you may see the cached old version
 | `index.html` | All screens (menu, how-to, pause, game over), HUD. Static text uses `data-i18n="key"` |
 | `css/style.css` | Styling, responsive, safe-area insets |
 | `js/main.js` | UI glue: screen switching, HUD updates, high score (`localStorage`), game-over/share buttons, `?c=`/`?play=` links (`#quick` screen), keyboard, PWA install, SW registration, renders how-to tables from data |
-| `js/game.js` | `Game` class (classic mode): waves, spawning, movement, input, scoring, power-ups, rendering, main loop |
-| `js/lasso.js` | `LassoGame extends Game`: the "Catch 'Em" mode (lurkers outside BD, hero orbit + chase, rope, jail, sneak-ins, Hasina = win). Tunables `CONFIG.lasso`; design `docs/PLAN-lasso.md` |
-| `js/config.js` | **`CONFIG`: every global tunable** (layout, spawn, waves, scoring, input, combat, power-ups, kick, sprites, audio, fun, lasso) with units |
+| `js/game.js` | `Game` class = engine + Kick 'Em rules (`CONFIG.rush`: rush clock, gang, Hasina finale): spawning, movement, input, scoring, rendering, main loop |
+| `js/lasso.js` | `LassoGame extends Game`: the "Catch 'Em" mode (lurkers outside BD, hero orbit + chase, rope, jail, sneak-ins, Hasina finale: line-up + tug of war = win). Tunables `CONFIG.lasso` (+ `.finale`); design `docs/PLAN-lasso.md`, `docs/PLAN-v4.md` §5 |
+| `js/config.js` | **`CONFIG`: every global tunable** (layout, spawn, waves, scoring, input, combat, power-ups, kick, sprites, audio, fun, lasso, rush, share) with units |
 | `js/data/enemies.js` | **Roster + per-character balance**: `TIERS`, `CHARACTERS` (stats, behaviours, `sprites`, `sound`), `POWERUPS`, `MAIN_ID`, `isMainWave` |
 | `js/data/heroes.js` | `HEROES`: the 4 self characters (sprites/sound; gameplay use comes in plan phase D) |
 | `js/data/sounds.js` | `SOUNDS`: sound id → optional `file` + `synth` fallback + volume |
@@ -64,7 +67,7 @@ Application → "Update on reload", otherwise you may see the cached old version
 | `assets/` | Art (`enemies/<id>/`, `heroes/<id>/`), sounds (`sfx/enemies|heroes|game/`), music. Layout in `assets/README.md`, prompts in `docs/prompts/` |
 | `tools/build-assets.mjs` | Scans `assets/`, writes the manifest, reports missing files per character |
 | `tools/gen-art.mjs`, `tools/chroma-key.mjs`, `tools/art/` | **Automated art**: agy image-generator → `art-src/` (git-ignored) → green-screen removal in headless Chromium → `assets/`. See `tools/art/README.md` |
-| `tools/cdp.mjs` | Headless-Chromium driver for smoke tests/screenshots: `SHOTS=<dir> node tools/cdp.mjs <script.mjs>` (`CHROME_BIN=` for full Chrome) |
+| `tools/cdp.mjs` | Headless-Chromium driver for smoke tests/screenshots: `SHOTS=<dir> W= H= node tools/cdp.mjs <script.mjs>` (`CHROME_BIN=` for full Chrome). Runs muted (`--mute-audio`; the user doesn't want test sound on the PC speakers), `SOUND=1` to hear it |
 | `js/share.js` | Share loop: `drawCard` (share cards + link preview), `rankOf`, `headline`, `shareResult`, challenge / WhatsApp / Facebook URLs. Tunables `CONFIG.share` |
 | `tools/build-frames.mjs` | Art v3: Flow clips/sheets in `art-src/enemies/<id>/` (green) and `art-src/heroes/<id>/` (magenta) → `assets/<kind>/<id>/<anim>-strip.webp` animation strips + 384 px PNG stills. `URL=about:blank node tools/cdp.mjs tools/build-frames.mjs` (env `ONLY=ids`), then `node tools/build-assets.mjs` |
 | `tools/build-logo.mjs` | Logo + app icons from `art-src/logo/logo_c.jpg` (magenta keyed) → `icons/logo.webp`, `icons/icon-*.png`, `apple-touch-icon.png`: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs` |
@@ -87,9 +90,9 @@ Application → "Update on reload", otherwise you may see the cached old version
 3. **Balance lives in data, not code.** Character stats → `js/data/enemies.js`. Global
    tunables → `CONFIG` in `js/config.js` (never add magic numbers to `game.js`; rendering-only
    pixel/colour values are the exception). Per-run modifiers → `BASE_MODS` in
-   `js/perks.js` (read via `game.mods.*`, never a constant). Wave formulas → `Game.nextWave()`.
-4. **New character** = add entry in `CHARACTERS` + `char.<id>` and `trait.<id>` in both
-   languages. The how-to roster table and wave mix pick it up automatically.
+   `js/perks.js` (read via `game.mods.*`, never a constant). Kick 'Em numbers → `CONFIG.rush`.
+4. **New character** = add entry in `CHARACTERS` + `char.<id>` and `trait.<id>` in
+   `js/i18n.js`. The how-to roster table and the mix of both modes pick it up automatically.
    Keep it simple: the user wants a fun game for all ages (2 power-ups, no upgrade screens).
 5. **Assets**: paths are by convention (`assets/enemies/<id>/<pose>.png`,
    `assets/sfx/enemies/<id>.mp3`, …; see `docs/prompts/`). Drop files in, then run
@@ -128,7 +131,11 @@ sends larger corrections back to the tools.
 - Two agents can run in parallel only on disjoint files (say so in each brief).
 - Briefs: precise file list, exact values, "don't" list (no docs edits, no commits, no
   deps), and "done when" checks. Keep briefs in the session scratchpad, not the repo.
-- Current roadmap: **`docs/PLAN-v3.md`** (share loop, topical satire, daily challenge, live
+- **`docs/PLAN-v4.md`** (gameplay rework: map size, Kick 'Em "Kick Rush", Catch 'Em Hasina
+  finale) was built and went live 2026-12-05 (see CHANGELOG).
+  Open from it: the sound reset (§3: the user decides about the generated effects and records
+  their own clips) and real-phone tuning (`docs/TODO.md`).
+- Earlier roadmap: **`docs/PLAN-v3.md`** (share loop, topical satire, daily challenge, live
   events; proposed 2026-11-17). Older: `docs/PLAN-v2.md` (done except phase F, folded into v3) and
   `docs/PLAN-lasso.md` (Catch 'Em, live). Sound: `docs/PLAN-sound.md` (proposed). Art/sound prompts for the user: `docs/prompts/`.
 

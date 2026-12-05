@@ -36,10 +36,12 @@
   <!-- HUD -->
   <header id="hud" class="hidden">
     <div class="stat"><small data-i18n="hudScore">SCORE</small><b id="score">0</b></div>
-    <div class="stat"><small id="waveLbl" data-i18n="hudWave">WAVE</small><b id="wave">1</b></div>
+    <div class="stat classicOnly"><small data-i18n="hudTime">TIME</small><b id="time">45</b></div>
+    <div class="stat classicOnly"><small data-i18n="hudGotIn">GOT IN</small><b id="gotIn">0</b></div>
+    <div class="stat lassoOnly"><small id="waveLbl" data-i18n="hudWave">WAVE</small><b id="wave">1</b></div>
     <div class="stat lassoOnly"><small data-i18n="hudLocked">JAILED</small><b id="locked">0</b></div>
-    <div class="stat"><small data-i18n="hudLives">LIVES</small><b id="lives">❤️❤️❤️</b></div>
-    <div class="mid"><span id="combo"></span><i id="comboBar"></i><span id="shield"></span></div>
+    <div class="stat lassoOnly"><small data-i18n="hudLives">LIVES</small><b id="lives">❤️❤️❤️</b></div>
+    <div class="mid lassoOnly"><span id="combo"></span><i id="comboBar"></i><span id="shield"></span></div>
     <button id="dirBtn" class="icon lassoOnly" aria-label="Reverse direction">⇄</button>
     <button id="muteBtn" class="icon" aria-label="Toggle sound">🔊</button>
     <button id="pauseBtn" class="icon" aria-label="Pause">⏸</button>
@@ -92,12 +94,13 @@
       <h2 data-i18n="howTitle">How to play</h2>
       <h3 data-i18n="lHowTitle">Catch 'Em</h3>
       <ul class="rules" id="lRules"></ul>
+      <h3><span data-i18n="powerups">Power-ups</span> <small data-i18n="tapCollect">(tap to collect)</small></h3>
+      <div id="powers" class="table"></div>
       <h3 data-i18n="kHowTitle">Kick 'Em</h3>
       <ul class="rules" id="rules"></ul>
       <h3 data-i18n="intruders">Intruders</h3>
       <div id="roster" class="table"></div>
-      <h3><span data-i18n="powerups">Power-ups</span> <small data-i18n="tapCollect">(tap to collect)</small></h3>
-      <div id="powers" class="table"></div>
+      <p class="hint" data-i18n="rosterNote"></p>
       <p class="hint" data-i18n="keys"></p>
       <button id="howBack" class="primary" data-i18n="gotIt">Got it</button>
     </div>

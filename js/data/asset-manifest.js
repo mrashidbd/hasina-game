@@ -139,12 +139,6 @@ export const ASSET_FILES = [
   'assets/sfx/game/snap.mp3',
   'assets/sfx/game/throw.mp3',
   'assets/sfx/game/win.mp3',
-  'assets/sfx/react/aah.mp3',
-  'assets/sfx/react/bachao.mp3',
-  'assets/sfx/react/oof.mp3',
-  'assets/sfx/react/ouch1.mp3',
-  'assets/sfx/react/ouch2.mp3',
-  'assets/sfx/react/waa.mp3',
 ];
 
 // Sprite paths follow the conventions in docs/prompts/.

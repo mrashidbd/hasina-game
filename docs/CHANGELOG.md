@@ -3,6 +3,41 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-05 (build) — PLAN-v4 built: smaller map, Kick Rush, Hasina finale; SW kto-v22
+User: "go with kick rush but do not change the name Kick 'Em", and remove the map labels.
+- **Map**: new layout (`CONFIG.layout.padX/padTop/padBottom/anchorY`): on phones Bangladesh is
+  about 62% of the screen width with India visible on both sides, and sits a little below the
+  middle. The INDIA / MYANMAR / BAY OF BENGAL labels are gone (the Dhaka label stays).
+- **Kick 'Em = "Kick Rush" rules** (the name on screen is unchanged): 45 s of crooks on a
+  speeding-up clock, then Hasina. Score = crooks kicked out (small 1, senior 3 after 3 kicks),
+  +25 for kicking Hasina out, stars at 40 / 70 / 100. Crooks who get in cost nothing but come
+  back as her gang (max 8): +2 kicks and 6% more speed each. Gone from this mode: waves,
+  hearts, combos, bonuses, penalties, power-ups, stealth, dodging, splitting, summoning. New
+  best-score key `kto-best-rush`. HUD: SCORE / TIME / GOT IN.
+- **Catch 'Em finale**: when Hasina's hole opens no new crooks come and nobody sneaks in; all
+  crooks dash into a line behind her hole within about half a second, then follow her as she
+  parades along the border. Only she can be roped (a tap near the line throws at her). Roped,
+  the line holds her back as a chain and loses its grip one by one (+20 each).
+- Sound: the last five generated yelps were removed (`assets/sfx/react/` is empty; small
+  crooks use the synth sound again). The generated effects and Quader's crow are still in.
+- Floating texts ("+1", "LOST GRIP +20") and the pulsing "TAP TAP!" hint are clamped to the
+  screen, so they stay readable when the action is at the edge.
+- Result screen: stars in the rank pill and a hint line (score for the next star / "keep them
+  out"). How-to: Kick 'Em rules are 3 lines; the roster notes and traits say what applies in
+  which mode. Bar under the HUD is taller with outlined white text (was unreadable when empty).
+- Clean-up: `CONFIG.classic`, the wave / bonus / splitter config keys, `TIERS`, `penaltyOf`,
+  `isMainWave` and unused strings removed.
+- `tools/cdp.mjs` starts the browser with `--mute-audio` (user: tests played sound on the PC
+  speakers); `SOUND=1` turns it back on.
+- How it was built: Claude did the layout, config and strings; two GLM-5.3 agents wrote the
+  Kick Rush rules and the finale (both hit the 5-hour usage limit at the end); Claude reviewed,
+  play-tested headless with tapping bots (360×740, 390×780, 1280×800) and fixed: Hasina's
+  gang standing off-screen, a finale whose length depended on where her hole was (her straight
+  path could clip the border early: `walkToBorder`), the Catch 'Em line forming too slowly and
+  folding up on itself.
+- **Live since 2026-12-05** (user: "Go live"). Not tested on a real phone. Star thresholds and the finale
+  numbers are first guesses from bot runs (a bot at 2.2 taps/s scores about 85).
+
 ## 2026-12-01 — Sound: ElevenLabs generator + crook reaction pool (test batch)
 - `tools/gen-sfx.mjs` + `tools/sfx/list.mjs`: generates sounds with the ElevenLabs API (key
   `ELEVENLABS_API` in the git-ignored `.env`), raw to `art-src/sfx/`, ffmpeg trim/mono/normalise to
@@ -14,6 +49,23 @@ left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.
   voices are at least `CONFIG.audio.reactGap` apart, synth in between.
 - The account is on the **free tier** now (about 700 credits): free-tier audio needs an
   ElevenLabs credit and is not for commercial use. Not committed.
+
+## 2026-12-05 (plan) — PLAN-v4 proposed; "বাঁচাও" removed
+- User asked for a fresh look at both modes. **`docs/PLAN-v4.md`** proposes: smaller map on
+  phones, a sound reset ("only the stars speak"), Kick 'Em reworked into a 60-second "Kick Rush"
+  that ends with Hasina, and a Hasina procession + tug of war in Catch 'Em. Waiting for the
+  user's choices (PLAN-v4 section 6). Nothing of it is built.
+- Removed `react/bachao` (user: sounds weird). Reaction pool is 5 wordless yelps, all proposed
+  for removal in the plan. Not committed.
+
+## 2026-12-05 (later) — Taunts back to back, varied line-up; SW kto-v21
+- Hasina's taunt lines 1–3 now follow each other with `CONFIG.audio.tauntGap` = 0.25 s of silence
+  (measured from the end of the previous clip, not start to start).
+- Line-up variety (user: "a single character repeating over and over"): the fixed backbone
+  weights (Nazmul 4, Zakir 4, Momotaz 2) are gone, and `Game.pickFresh()` skips the last
+  `CONFIG.spawn.noRepeat` (7) characters picked. Used by the classic wave queue, `allowedType`
+  and lasso `pickType`. Seniors are now about 30% of the mix at the start (was about 20%).
+- Checked headless (pick sequences, taunt start times). Not committed.
 
 ## 2026-12-05 — Reaction pool trimmed; Hasina's lines by role
 - User: six Bangla reaction lines "don't go with the vibe" → removed `sorry`, `arasumna`, `chairaden`,

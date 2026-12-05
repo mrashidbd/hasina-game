@@ -2,30 +2,24 @@
 // Character roster: three tiers. Names match the art/sound file names under
 // assets/ (see docs/prompts/enemy-characters.md and docs/prompts/sound-design.md).
 //
-//   Tier 1  MAIN TARGET     Hasina only. If she gets in, the game is over.
-//   Tier 2  SENIOR LEADERS  If one gets in, you lose `penalty` points.
-//   Tier 3  SMALL LEADERS   If one gets in, you lose `penalty` points.
+//   Tier 1  MAIN TARGET     Hasina only: the finale of both modes.
+//   Tier 2  SENIOR LEADERS  Kick 'Em: 3 kicks, score 3. Catch 'Em: reeled in by tapping.
+//   Tier 3  SMALL LEADERS   Kick 'Em: 1 kick, score 1. Catch 'Em: pulled in at once.
 //
 // To change a character:
-//   - name:   edit `char.<id>` in js/i18n.js (English + Bangla)
+//   - name:   edit `char.<id>` (and `trait.<id>`) in js/i18n.js
 //   - art:    set `sprites.<pose>` (square image, drawn full-body); the emoji
 //             is used until a sprite is present in the asset manifest
-//   - balance: hp / speed / points / penalty / unlock below
+//   - balance: speed / radius below (both modes); hp and points count in Catch 'Em only
+//             (Kick 'Em takes its kicks and score per tier from CONFIG.rush)
 //
 // Units: speed is map units per second (1 unit ≈ 100 km), radius is map units.
-// Behaviours: wobble (zig-zag), stealth (fades in and out), dash (jumps sideways
-// when hit), group (spawns as a pack of N), summons ({ every, types }),
-// splits ({ into: [ids], n }: breaks into n smaller intruders when caught
-// by a tap; each child picks a random id from `into`).
+// Behaviours in both modes: wobble (zig-zag), group (spawns as a pack of N).
+// Catch 'Em only (Kick 'Em keeps everyone simple): stealth (fades in and out),
+// dash (can dodge the rope), summons ({ every, types }), splits ({ into: [ids],
+// n }: breaks into n smaller crooks when roped; each picks a random id).
 // ---------------------------------------------------------------------------
-import { CONFIG } from '../config.js';
 import { spritePaths, animPaths } from './asset-manifest.js';
-
-export const TIERS = {
-  1: { penalty: null, gameOver: true },
-  2: { penalty: 200 },
-  3: { penalty: 50 },
-};
 
 export const CHARACTERS = {
   // ---- Tier 1: main target ------------------------------------------------
@@ -110,13 +104,6 @@ export const CHARACTERS = {
 };
 
 export const MAIN_ID = 'hasina';
-
-export const penaltyOf = (def) => def.penalty ?? TIERS[def.tier].penalty;
-
-/** When the main target appears: every 3rd wave, every 2nd from wave 12. */
-export const isMainWave = (n) => (n >= CONFIG.waves.mainFromWave
-  ? n % CONFIG.waves.mainEveryLate === 0
-  : n % CONFIG.waves.mainEvery === 0);
 
 export const POWERUPS = {
   freeze: { emoji: '❄️', color: '#6fd3ff' },

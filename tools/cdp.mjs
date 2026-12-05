@@ -4,6 +4,8 @@
 //   ev(expr)    evaluate JS in the page (REPL mode: top-level await, re-declarations OK)
 //   shot(name)  save a PNG screenshot to $SHOTS/<name>.png
 // Page exceptions and console errors are printed at the end ("no page errors" if none).
+// The browser runs with --mute-audio: tests click through the game for real, and its sound must not
+// come out of the PC speakers (SOUND=1 turns it back on).
 import { spawn } from 'node:child_process';
 import { readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,7 +20,7 @@ const W = Number(process.env.W || 1280), H = Number(process.env.H || 800);
 const SHOTS = process.env.SHOTS || path.join(tmpdir(), 'kto-shots');
 mkdirSync(SHOTS, { recursive: true });
 const port = 9300 + Math.floor(Math.random() * 500);
-const proc = spawn(bin, [...(process.env.CHROME_BIN ? ['--headless=new'] : []), `--remote-debugging-port=${port}`, `--window-size=${W},${H}`, '--no-sandbox',
+const proc = spawn(bin, [...(process.env.CHROME_BIN ? ['--headless=new'] : []), `--remote-debugging-port=${port}`, `--window-size=${W},${H}`, '--no-sandbox', ...(process.env.SOUND ? [] : ['--mute-audio']),
   `--user-data-dir=${path.join(tmpdir(), `kto-prof-${Date.now()}`)}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

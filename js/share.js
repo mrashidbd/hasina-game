@@ -25,21 +25,19 @@ const unshadow = (ctx) => { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
 /** Rank 0..5 = number of CONFIG.share thresholds the run reached. */
 export function rankOf(s) {
   const lasso = s?.mode === 'lasso';
+  // Kick Rush counts the score; Catch 'Em counts lockups.
   const thresholds = lasso ? CONFIG.share.ranksLasso : CONFIG.share.ranksClassic;
-  const n = lasso ? (s.locked || 0) : (s.caught || 0);
+  const n = lasso ? (s.locked || 0) : (s.score || 0);
   let rank = 0;
   for (const th of thresholds) if (n >= th) rank++;
   if (lasso && s.won) rank = Math.max(rank, CONFIG.share.lassoWinMinRank); // a win is at least rank 4
-  if (!lasso && s.won) rank = Math.max(rank, CONFIG.classic.winMinRank);
   return Math.min(rank, thresholds.length);
 }
 
-/** The funny one-liner for a run: classic leads with what the player did. */
+/** The funny one-liner for a run: Kick Rush leads with the score, win or not. */
 export function headline(s) {
   if (s?.mode === 'lasso') return s.won ? t('hlLassoWin') : t('hlLasso', { n: s.locked || 0 });
-  if (s?.won) return t('hlClassicWin', { n: s.mains });
-  if (s?.reason === 'overrun' && !s.mains) return t('hlClassicOverrun', { n: s.caught || 0 });
-  return s?.mains > 0 ? t('hlClassic', { tries: s.mainTries || s.mains, n: s.mains }) : t('hlClassic0');
+  return s?.won ? t('hlRushWin', { score: s.score }) : t('hlRushLose', { score: s.score });
 }
 
 /** Text for share sheets / WhatsApp / the clipboard. */
@@ -310,7 +308,7 @@ function drawScoreBlock(ctx, s, cx, y, f) {
 
   const stat = s.mode === 'lasso'
     ? t('cardStatsLasso', { locked: s.locked || 0, level: s.level || 1 })
-    : t('cardStatsClassic', { caught: s.caught || 0, wave: s.wave || 1 });
+    : t('cardStatsRush', { caught: s.caught || 0, gotIn: s.gotIn || 0 });
   ctx.font = font(600, f.small);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.fillText(stat, cx, py + pillH + f.small * 1.2);
