@@ -52,7 +52,7 @@ Application → "Update on reload", otherwise you may see the cached old version
 ## File map
 | File | Role |
 |---|---|
-| `index.html` | All screens (menu, how-to, pause, game over), HUD. Static text uses `data-i18n="key"` |
+| `index.html` | All screens (menu, how-to, pause, game over), HUD. Static text uses `data-i18n="key"`. The menu has CSS-only motion (`#motes`, `.waves`, bobbing logo; styles at the end of `css/style.css`) |
 | `css/style.css` | Styling, responsive, safe-area insets |
 | `js/main.js` | UI glue: screen switching, HUD updates, high score (`localStorage`), game-over/share buttons, `?c=`/`?play=` links (`#quick` screen), keyboard, PWA install, SW registration, renders how-to tables from data |
 | `js/game.js` | `Game` class = engine + Kick 'Em rules (`CONFIG.rush`: rush clock, gang, Hasina finale): spawning, movement, input, scoring, rendering, main loop |

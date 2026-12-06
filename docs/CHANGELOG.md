@@ -3,6 +3,27 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-06 — One of each character, no hiding/dodging/packs, no rank titles, livelier menu; SW kto-v23
+User requests after playing the live build:
+- **One of each**: `CONFIG.spawn.maxSameType` 2 → 1, so a character never appears while the
+  same one is already on the map (both modes; Hasina's gang in Kick 'Em can still hold two of a kind).
+- **No doubles**: Saddam no longer comes as a pack of 3 (`group` removed from the data).
+- **No hiding or dodging the rope**: `stealth` (Arafat, Ferdous, Mahi) and `dash` (Taposh) removed
+  from the data, with the stealth and dodge code, `dodgeChance/dodgeDist` and the "dodged!" text.
+- **No titles after a run**: the rank names ("Comeback canceller" …) are gone from the result
+  screen, the share card and the share text (`rankOf`, `CONFIG.share.ranks*`, `rank` strings
+  removed). Kick 'Em still shows its stars in the pill; Catch 'Em shows no pill.
+- **Menu**: CATCH 'EM and KICK 'EM are big buttons with a hero on them (farmer throwing the
+  rope, student kicking) instead of emoji, with a swaying icon and a shine sweep. The logo bobs,
+  coloured specks drift up (`#motes`, filled by main.js) and two waves in the flag colours move
+  along the bottom. All CSS animations, off under `prefers-reduced-motion`.
+- **Bug fix (was live in kto-v22):** Catch 'Em froze when a sneaking crook reached Dhaka. The
+  Kick Rush counter `Game.gotIn` (a number) shadowed the `LassoGame.gotIn(e)` method; the method is
+  now `sneakedIn(e)`. Earlier tests never let a sneaker arrive; a sneak-in test now covers it
+  (shield block, lost hearts, game over).
+- Checked headless (muted) at 360×640, 360×740, 390×780: both modes play through, max 1 of a
+  character on the map. Not tested on a real phone.
+
 ## 2026-12-05 (build) — PLAN-v4 built: smaller map, Kick Rush, Hasina finale; SW kto-v22
 User: "go with kick rush but do not change the name Kick 'Em", and remove the map labels.
 - **Map**: new layout (`CONFIG.layout.padX/padTop/padBottom/anchorY`): on phones Bangladesh is

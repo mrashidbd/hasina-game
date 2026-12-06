@@ -31,7 +31,7 @@ export const CONFIG = {
     holeMinPx: 34, // px, minimum spawn-hole width
     holeSizeMul: 2.4, // multiplier, spawn-hole width = character radius (px) × this
     noRepeat: 7, // count, a character does not come again until this many others have appeared
-    maxSameType: 2, // count, at most this many of the same character on the map at once (Hasina excluded)
+    maxSameType: 1, // count, a character never appears while the same one is already on the map (Hasina excluded)
     packSpread: 0.12, // map units, pack members spawn this far from the leader
     packTargetJitter: 0.1, // map units, pack target jitter around the leader target
     summonSpread: 0.15, // map units, summons appear this far from the summoner
@@ -160,7 +160,6 @@ export const CONFIG = {
     ropeSpeed: 8,          // map units/s
     loopRadius: 0.3,       // map units
     homing: true,          // loop follows a tapped crook while flying
-    dodgeChance: 0.5, dodgeDist: 0.35,
     autoReelTime: 0.45, reelStart: 0.35, reelPerTap: 0.2, pullBase: 0.1,
     strengthExp: 0.35, mainPullMul: 1.0, // Hasina needs ~3.3 taps/s just to hold her
     breakDashTime: 0.6, breakDashMul: 3,
@@ -221,10 +220,6 @@ export const CONFIG = {
   },
   // Share loop (js/share.js, PLAN-v3 phase 1).
   share: {
-    // rank index = number of thresholds reached; Kick Rush counts the score, lasso counts lockups
-    ranksClassic: [15, 35, 60, 85, 110],
-    ranksLasso: [5, 12, 20, 30, 45],
-    lassoWinMinRank: 4, // winning Rope 'Em! gives at least this rank
     url: 'https://mrashidbd.github.io/hasina-game/', // canonical URL printed on cards / used in share links
     maxChallengeScore: 10000000, // sanity cap for ?c= values from links
   },

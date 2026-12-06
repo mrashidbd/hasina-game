@@ -1,4 +1,4 @@
-// Share loop (PLAN-v3 phase 1): rank names, funny headlines, challenge links
+// Share loop (PLAN-v3 phase 1): funny headlines, challenge links
 // and a drawn share card (PNG) that goes through the system share sheet,
 // WhatsApp/Facebook or a plain download. All card sizes scale from min(w,h).
 import { CONFIG } from './config.js';
@@ -22,18 +22,6 @@ const font = (weight, size) => `${weight} ${Math.round(size)}px ${CARD_FONT}`;
 const shadow = (ctx, blur) => { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = blur; ctx.shadowOffsetY = blur * 0.15; };
 const unshadow = (ctx) => { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; };
 
-/** Rank 0..5 = number of CONFIG.share thresholds the run reached. */
-export function rankOf(s) {
-  const lasso = s?.mode === 'lasso';
-  // Kick Rush counts the score; Catch 'Em counts lockups.
-  const thresholds = lasso ? CONFIG.share.ranksLasso : CONFIG.share.ranksClassic;
-  const n = lasso ? (s.locked || 0) : (s.score || 0);
-  let rank = 0;
-  for (const th of thresholds) if (n >= th) rank++;
-  if (lasso && s.won) rank = Math.max(rank, CONFIG.share.lassoWinMinRank); // a win is at least rank 4
-  return Math.min(rank, thresholds.length);
-}
-
 /** The funny one-liner for a run: Kick Rush leads with the score, win or not. */
 export function headline(s) {
   if (s?.mode === 'lasso') return s.won ? t('hlLassoWin') : t('hlLasso', { n: s.locked || 0 });
@@ -42,7 +30,7 @@ export function headline(s) {
 
 /** Text for share sheets / WhatsApp / the clipboard. */
 export function shareText(s) {
-  return `${headline(s)} ${t('shareTail', { score: s.score, rank: t('rank')[rankOf(s)] })}`;
+  return `${headline(s)} ${t('shareTail', { score: s.score })}`;
 }
 
 /** A link that challenges a friend to beat this run. */
@@ -271,7 +259,7 @@ function drawHeadLines(ctx, lines, cx, top, size) {
   unshadow(ctx);
 }
 
-/** Big score + pts, the rank pill and the small stat line (skipped for promo). */
+/** Big score + pts and the small stat line (skipped for promo). */
 function drawScoreBlock(ctx, s, cx, y, f) {
   ctx.textAlign = 'left';
   const baseline = y + f.score;
@@ -291,27 +279,13 @@ function drawScoreBlock(ctx, s, cx, y, f) {
   ctx.fillText(pts, x0 + numW + gap, baseline);
   unshadow(ctx);
 
-  const label = t('rank')[rankOf(s)];
-  ctx.font = font(800, f.small * 1.05);
-  const pillW = ctx.measureText(label).width + f.small * 2.2;
-  const pillH = f.small * 1.9;
-  const py = baseline + f.small * 0.9;
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  roundRect(ctx, cx - pillW / 2, py, pillW, pillH, pillH / 2);
-  ctx.fill();
-  ctx.strokeStyle = '#ffe15a';
-  ctx.lineWidth = Math.max(2, f.small * 0.08);
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffe15a';
-  ctx.fillText(label, cx, py + pillH * 0.68);
-
   const stat = s.mode === 'lasso'
     ? t('cardStatsLasso', { locked: s.locked || 0, level: s.level || 1 })
     : t('cardStatsRush', { caught: s.caught || 0, gotIn: s.gotIn || 0 });
   ctx.font = font(600, f.small);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillText(stat, cx, py + pillH + f.small * 1.2);
+  ctx.textAlign = 'center';
+  ctx.fillText(stat, cx, baseline + f.small * 2);
 }
 
 function drawFooter(ctx, cx, h, u) {

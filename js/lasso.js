@@ -100,9 +100,6 @@ export class LassoGame extends Game {
 
   powerupKinds() { return L.powerups; }
 
-  /** Catch 'Em keeps its stealthy crooks (the classic rework drops them). */
-  get usesStealth() { return true; }
-
   /** Called once by Game.start(); "waves" are levels here and advance on lockups. */
   nextWave() {
     this.wave = this.level;
@@ -259,7 +256,7 @@ export class LassoGame extends Game {
   }
 
   /** A sneaker reached Dhaka: the shield throws it back out, or it costs a ❤️. */
-  gotIn(e) {
+  sneakedIn(e) {
     if (this.shield > 0) {
       this.shield--;
       this.shake = FX.shieldShake;
@@ -582,20 +579,9 @@ export class LassoGame extends Game {
     let best = null;
     let bestD = Infinity;
     for (const e of this.enemies) {
-      if (e.state === 'roped' || e.state === 'follow' || e.state === 'hold' || this.stealthAlpha(e) < 0.5) continue;
+      if (e.state === 'roped' || e.state === 'follow' || e.state === 'hold') continue;
       const d = Math.hypot(e.x - r.tx, e.y - r.ty);
       if (d < R + e.r * 0.5 && d < bestD) { best = e; bestD = d; }
-    }
-    if (best?.def.dash && Math.random() < L.dodgeChance) { // dodger hops out of the loop
-      const dx = best.x - r.tx, dy = best.y - r.ty;
-      const d = Math.hypot(dx, dy) || 1;
-      for (const sgn of [1, -1]) {
-        const x = best.x + (dx / d) * L.dodgeDist * sgn, y = best.y + (dy / d) * L.dodgeDist * sgn;
-        if (this.lurkOK(x, y)) { best.x = x; best.y = y; break; }
-      }
-      best.hop = 1;
-      this.floater(this.sx(best.x), this.sy(best.y) - 24, tr('lDodged'), '#ffb4b4', 0.8, true);
-      best = null;
     }
     if (!best) {
       if (this.combo > 0) this.floater(this.sx(r.tx), this.sy(r.ty), tr('comboLost'), '#ff8a8a', 0.6, true);
@@ -994,7 +980,7 @@ export class LassoGame extends Game {
         e.y += (dy / d) * spd * dt;
         if (Math.abs(dx) > 0.01) e.facing = dx < 0 ? -1 : 1;
         if (d <= L.gotInRadius) {
-          this.gotIn(e);
+          this.sneakedIn(e);
           if (this.mode !== 'playing') return;
         }
         continue;

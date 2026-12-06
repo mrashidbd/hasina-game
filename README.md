@@ -84,26 +84,26 @@ are in `js/i18n.js` under `char`. Art and sound prompts per character are in
 
 The Strength and Points columns below are the **Catch 'Em** values (how hard the rope pull is,
 and the points for a lockup). In Kick 'Em every small leader is 1 kick for 1 point and every
-senior leader 3 kicks for 3 points; only the zig-zag runners and the pack keep a special
+senior leader 3 kicks for 3 points; only the zig-zag runners keep a special
 behaviour there. Behaviours marked 🪢 exist in Catch 'Em only.
 
 | ID | Name | Tier | Strength | Points | Behaviour |
 |---|---|---|---|---|---|
 | `hasina` | Hasina | 1 | 15 (+5 each time she returns) | 1000 | The finale of both modes; has her own voice lines |
 | `nanok` | Nanok | 2 | 3 | 50 | Heavy |
-| `taposh` | Taposh | 2 | 2 | 60 | 🪢 May hop out of the loop |
+| `taposh` | Taposh | 2 | 2 | 60 | Quick |
 | `quader` | Obaidul Quader | 2 | 4 | 80 | 🪢 Keeps calling in small leaders |
-| `arafat` | Arafat | 2 | 2 | 70 | 🪢 Flickers in and out of view |
+| `arafat` | Arafat | 2 | 2 | 70 | Basic senior |
 | `shamim` | Samim Osman | 2 | 7 | 120 | Slow; very tough on the rope |
 | `nazmul` | Siddique Nazmul | 3 | 1 | 10 | Basic |
 | `zakir` | Zakir | 3 | 1 | 10 | Basic |
 | `momotaz` | Momotaz | 3 | 1 | 12 | Basic |
 | `inan` | Inan | 3 | 1 | 20 | Fast, zig-zags |
 | `shohag` | Shohag | 3 | 1 | 20 | Fast, zig-zags |
-| `saddam` | Saddam | 3 | 1 | 8 | Comes in packs of 3 |
+| `saddam` | Saddam | 3 | 1 | 8 | Small and quick |
 | `murad` | Murad | 3 | 1 | 22 | Fastest, zig-zags |
-| `ferdous` | Ferdous | 3 | 1 | 25 | 🪢 Fades in and out of view |
-| `mahi` | Mahiya Mahi | 3 | 1 | 25 | 🪢 Fades in and out of view |
+| `ferdous` | Ferdous | 3 | 1 | 25 | Basic |
+| `mahi` | Mahiya Mahi | 3 | 1 | 25 | Basic |
 | `somrat` | Somrat | 3 | 1 | 15 | 🪢 Splits into two basic leaders when roped |
 | `riyaz` | Riyaz | 3 | 1 | 15 | 🪢 Splits into two basic leaders when roped |
 
@@ -128,7 +128,7 @@ score for the next star after a win, or "keep them out" after a loss.
 - Walking speed grows from ×1.0 to ×1.55 over the 45 seconds.
 - Line-up: every small leader has weight `1 + 0.3`, every senior leader `0.8 + 0.28` (`CONFIG.waves`),
   so about 3 in 10 are seniors. A character doesn't come again until 7 others have appeared
-  (`CONFIG.spawn.noRepeat`), and at most 2 of the same character are on the map.
+  (`CONFIG.spawn.noRepeat`), and never while the same one is still on the map.
 
 ## Catch 'Em mode 🪢
 A second mode, picked on the menu (code: `js/lasso.js`, numbers: `CONFIG.lasso`, design:
@@ -142,11 +142,10 @@ A second mode, picked on the menu (code: `js/lasso.js`, numbers: `CONFIG.lasso`,
     on the crook;
   - out of reach, the hero runs over until it is in reach, throws, then goes back to
     circling.
-- Stealthy crooks can't be roped while faded, and Taposh may hop out of the loop.
 - 1-kick crooks are pulled in at once. Tougher ones fill a **tug meter** while you tap fast;
   if it empties, the rope snaps, the crook runs off and you **lose points** (the crook's own
   points; 200 for Hasina). Keep tapping: after 0.8 s without a tap the meter drains 3× faster.
-- At most **2 of the same character** are on the map at once (both modes).
+- A character never appears while the same one is already on the map (both modes).
 - Caught crooks are **flung into the jail**. Every 6 lockups is a level-up: more crooks,
   faster crooks, more sneaking.
 - Every few seconds one crook **sneaks in** and runs for Dhaka. 3 that get in = game over
@@ -187,22 +186,13 @@ The HUD shows a small yellow bar under the combo counter: the time left to keep 
 
 ## Sharing and challenge links
 - The game-over screen shows a funny headline ("Scored 85 kicking crooks out, then sent Hasina
-  packing!"), a rank (Sleepy guard → Border legend) and a **share card** image. Share it through
+  packing!") and a **share card** image (no rank titles since 2026-12-06). Share it through
   the phone's share sheet, WhatsApp, Facebook, or save a story-size image.
 - Shared links carry the score: `?c=<score>&k=<1 if Hasina was beaten>&m=classic|lasso`.
   A friend who opens one sees "Your friend scored … Can you beat that?" and one PLAY button.
 - `?play=classic` or `?play=lasso` skips the menu and hero select (handy for posts and ads).
 - Link previews use `icons/og-image.jpg` (rebuild: `node tools/cdp.mjs tools/og-image.mjs`).
 - Logo and app icons: `icons/logo.webp`, `icons/icon-*.png` (rebuild: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs`).
-
-| Rank | Kick 'Em (score) | Catch 'Em (lockups) |
-|---|---|---|
-| Sleepy guard | 0–14 | 0–4 |
-| Rookie guard | 15+ | 5+ |
-| Border watcher | 35+ | 12+ |
-| Kick master | 60+ | 20+ |
-| Comeback canceller | 85+ | 30+ (or a win) |
-| Border legend | 110+ | 45+ |
 
 ## Controls
 - Mobile: tap

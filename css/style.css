@@ -165,3 +165,38 @@ body[data-mode="lasso"] .classicOnly, body[data-mode="lasso"] #hud .classicOnly 
 #muteBtn { margin-left: auto; } /* the classic HUD has no .mid spacer: keep the buttons right */
 #playLassoBtn, #shareBtn { background: linear-gradient(180deg, #d9a85b, #a8742f); border-color: #e7b86a; box-shadow: 0 6px 20px rgba(201,162,107,.35); }
 
+
+/* ---------- Menu: big mode buttons with a hero on them, and gentle motion ---------- */
+.panel button.big { display: flex; align-items: center; justify-content: center; gap: 12px; position: relative; overflow: hidden;
+  padding: 10px 16px; font-size: clamp(22px, 6.4vw, 28px); font-weight: 900; letter-spacing: .02em; border-radius: 18px; }
+.panel button.big.second { background: linear-gradient(180deg, #19a56a, var(--green)); border-color: #7cffb2; box-shadow: 0 6px 20px rgba(25,165,106,.35); }
+.btnIcon { width: 84px; height: 84px; margin: -14px -8px -10px -14px; object-fit: contain; flex: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); transform-origin: 50% 90%; animation: iconSway 1.6s ease-in-out infinite alternate; }
+.btnIcon.kick { animation: iconKick 1.1s ease-in-out infinite alternate; }
+@keyframes iconSway { from { transform: rotate(-9deg) translateY(1px); } to { transform: rotate(8deg) translateY(-3px); } }
+@keyframes iconKick { from { transform: rotate(-6deg); } to { transform: rotate(12deg) translate(3px, -4px); } }
+/* a slow shine sweeps across both buttons */
+.panel button.big::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.28), transparent); animation: shine 3.6s ease-in-out infinite; }
+.panel button.big.second::after { animation-delay: 1.8s; }
+@keyframes shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.panel button.big:active { transform: scale(.97); }
+#menu .logoImg { animation: bob 3.2s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(-4px) rotate(-1.2deg); } to { transform: translateY(5px) rotate(1.2deg); } }
+#menu .panel { position: relative; z-index: 1; background: rgba(6, 18, 14, .62); } /* see-through: the specks and waves show behind it */
+.motes { z-index: 2; } /* the specks drift over the panel too */
+.motes, .waves { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.motes i { position: absolute; bottom: -20px; border-radius: 50%; opacity: 0; animation: mote linear infinite; }
+@keyframes mote {
+  0% { transform: translate(0, 0); opacity: 0; }
+  10% { opacity: .75; }
+  50% { transform: translate(var(--sway), -55vh); }
+  90% { opacity: .5; }
+  100% { transform: translate(0, -112vh); opacity: 0; }
+}
+.waves { top: auto; height: 150px; width: 200%; }
+.waves path { animation: wave 9s linear infinite; }
+.waves .w1 { fill: rgba(25,165,106,.28); }
+.waves .w2 { fill: rgba(244,42,65,.22); animation-duration: 6s; animation-direction: reverse; }
+@keyframes wave { to { transform: translateX(-600px); } }
+@media (max-height: 640px) { .btnIcon { width: 64px; height: 64px; margin: -12px -6px -8px -10px; } .panel button.big { padding: 6px 12px; } }
+@media (prefers-reduced-motion: reduce) { .btnIcon, .panel button.big::after, #menu .logoImg, .motes i, .waves path { animation: none; } }

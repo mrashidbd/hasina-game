@@ -51,14 +51,20 @@
 
   <!-- Menu -->
   <section id="menu" class="screen">
+    <!-- Menu motion (CSS only): drifting specks (filled in by main.js) and two slow waves in the flag colours -->
+    <div id="motes" class="motes" aria-hidden="true"></div>
+    <svg class="waves" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path class="w1" d="M0 60 Q150 10 300 60 T600 60 T900 60 T1200 60 T1500 60 T1800 60 T2100 60 T2400 60 V120 H0 Z"/>
+      <path class="w2" d="M0 75 Q150 35 300 75 T600 75 T900 75 T1200 75 T1500 75 T1800 75 T2100 75 T2400 75 V120 H0 Z"/>
+    </svg>
     <div class="panel">
       <p class="presents"><img src="icons/studio-logo.webp" alt="" width="320" height="263"><span data-i18n="presents">Caught Studio Bangla presents</span></p>
       <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
       <h1 class="sr" data-i18n="title">No Entry!</h1>
       <p class="tag" data-i18n="tagline"></p>
       <h2 class="ask" data-i18n="menuAsk">How you wanna deal with the Awami goons?!</h2>
-      <button id="playLassoBtn" class="primary" data-i18n="playLasso">🪢 CATCH 'EM</button>
-      <button id="playBtn" class="second" data-i18n="play">🦶 KICK 'EM</button>
+      <button id="playLassoBtn" class="primary big"><img class="btnIcon" src="assets/heroes/farmer/throw.png" alt=""><span data-i18n="playLasso">CATCH 'EM</span></button>
+      <button id="playBtn" class="second big"><img class="btnIcon kick" src="assets/heroes/studentF/kick.png" alt=""><span data-i18n="play">KICK 'EM</span></button>
       <button id="howBtn" data-i18n="how">How to play &amp; points</button>
       <button id="installBtn" class="hidden" data-i18n="install">📲 Install app</button>
       <p id="iosHint" class="hint hidden" data-i18n="iosHint"></p>

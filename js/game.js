@@ -1237,15 +1237,6 @@ export class Game {
     ctx.fillText(label, this.w / 2, y + bh / 2 + 1);
   }
 
-  /** Kick Rush shows no stealth flicker; Catch 'Em overrides the getter. */
-  get usesStealth() { return false; }
-
-  /** Opacity of a character (stealth ones fade in and out). */
-  stealthAlpha(e) {
-    if (!this.usesStealth) return 1;
-    return e.def.stealth ? 0.25 + 0.75 * Math.max(0, Math.sin(e.t * 2.2 + e.seed)) ** 2 : 1;
-  }
-
   drawEnemy(e, t) {
     const { ctx } = this;
     const x = this.sx(e.x), y = this.sy(e.y) - (e.hop > 0 ? Math.sin((1 - e.hop) * Math.PI) * CONFIG.kick.fleeHopPx * 0.5 : 0);
@@ -1261,7 +1252,7 @@ export class Game {
       ctx.rect(-big, -big, 2 * big, big + line);
       ctx.clip();
     }
-    ctx.globalAlpha = this.stealthAlpha(e);
+    ctx.globalAlpha = 1;
 
     if (e.near < CONFIG.combat.dangerDistance) {
       ctx.strokeStyle = `rgba(255,60,80,${0.5 + 0.5 * Math.sin(t * 14)})`;

@@ -44,7 +44,6 @@ you notice but don't fix. The longer feature wishlist is in README.md → "Roadm
 - [ ] Test sharing on real phones: Android Chrome, iOS Safari, Facebook/Messenger in-app browsers.
 - [ ] After deploy, run the Facebook Sharing Debugger on the live URL (and a `?c=` URL) to refresh
       the cached preview.
-- [ ] Rank thresholds (`CONFIG.share`) are guesses; tune after play-testing.
 
 ## Art v3 / sprite animation (2026-11-18)
 - [x] Masters for all 17 + clips for Hasina and the 5 seniors + tier-3 P1 sheets (generated in Flow, 2026-11-18).

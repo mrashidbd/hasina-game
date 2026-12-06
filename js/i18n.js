@@ -4,7 +4,7 @@ const STRINGS = {
     title: 'No Entry!',
     tagline: "They keep saying they're coming back.",
     menuAsk: 'How you wanna deal with the Awami goons?!',
-    play: "🦶 KICK 'EM",
+    play: "KICK 'EM",
     how: 'How to play & points',
     install: '📲 Install app',
     iosHint: 'On iPhone: tap <b>Share</b> → <b>Add to Home Screen</b> to install.',
@@ -50,11 +50,10 @@ const STRINGS = {
     lHolderOff: 'LOST GRIP +{n}', lFinaleGone: 'She got away… for now',
     record: '🏆 NEW RECORD!',
     again: '↻ Play again', menu: 'Menu',
-    // Share loop (js/share.js): headline, rank, share buttons, challenge links.
+    // Share loop (js/share.js): headline, share buttons, challenge links.
     hlLassoWin: 'Hasina is behind bars! Case closed. 🔒',
     hlLasso: 'I put {n} crooks behind bars! 🔒',
-    shareTail: 'I scored {score} as "{rank}" in No Entry! Can you beat me?',
-    rank: ['Sleepy guard', 'Rookie guard', 'Border watcher', 'Kick master', 'Comeback canceller', 'Border legend'],
+    shareTail: 'I scored {score} in No Entry! Can you beat me?',
     cardKicker: "THEY SAID THEY'RE COMING BACK",
     cardPromo: "They keep saying they're coming back. We keep kicking them out!",
     cardStatsRush: '{caught} crooks kicked out · {gotIn} got in',
@@ -89,11 +88,11 @@ const STRINGS = {
       'I will remember this!', 'How dare you!', 'This is all a mistake!',
     ],
     // "Catch 'Em" mode (js/lasso.js)
-    playLasso: "🪢 CATCH 'EM",
+    playLasso: "CATCH 'EM",
     hudLevel: 'LEVEL', hudLocked: 'JAILED', hudLives: 'LIVES', dirBtn: 'Reverse direction',
     lLevelUp: 'LEVEL {n}!',
     lSneaking: 'sneaking in!', lGotIn: 'GOT IN!',
-    lJail: 'JAIL', lSnapped: 'SNAPPED!', lDodged: 'dodged!', lTapFast: 'TAP TAP!',
+    lJail: 'JAIL', lSnapped: 'SNAPPED!', lTapFast: 'TAP TAP!',
     lHint: '👆 Tap a crook to throw the rope',
     lMainSpotted: '👑 Hasina spotted!', lMainSub: 'Lock her up before she slips away!',
     lMainGone: '💨 Hasina slipped away!',
@@ -105,7 +104,7 @@ const STRINGS = {
     lRules: [
       'The crooks <b>lurk on Indian land</b> around Bangladesh. Every now and then one <b>sneaks in</b> and runs for Dhaka — 3 that get in end the run (❤️❤️❤️).',
       'Your hero <b>circles the jail at Dhaka</b>. <b>Tap</b> a crook or a spot: in reach (the faint ring) the rope flies at once; out of reach the hero runs over, throws and returns. ⇄ (or <kbd>R</kbd>) flips the orbit direction.',
-      'The loop homes in on the crook you tapped (stealthy or dodging ones can slip it). Small crooks are pulled in at once; tough ones need <b>fast, steady tapping</b> to fill the tug meter. Stop tapping and the rope snaps: the crook runs off and you <b>lose points</b>.',
+      'The loop homes in on the crook you tapped. Small crooks are pulled in at once; tough ones need <b>fast, steady tapping</b> to fill the tug meter. Stop tapping and the rope snaps: the crook runs off and you <b>lose points</b>.',
       'Caught crooks are flung into the <b>jail at Dhaka</b> — points × combo. Every <b>6 lockups</b> is a level-up: more crooks, faster crooks, sneakier crooks.',
       'After <b>12 lockups Hasina</b> arrives. Everyone else <b>lines up behind her</b> and no new crooks come: she is the only target. Rope her and <b>tap fast</b> — the line holds her back, and they lose their grip one by one. She leaves if not roped in 30 s. <b>Lock her up and you win!</b> Bonus: 500 × ❤️ left.',
     ],
@@ -122,11 +121,11 @@ const STRINGS = {
     trait: {
       // "In Catch 'Em: …" = a trick that only exists in that mode (Kick 'Em keeps everyone simple)
       hasina: 'The boss. Comes last, never alone', quader: "In Catch 'Em: calls in small leaders",
-      nanok: 'Heavy and stubborn', taposh: "In Catch 'Em: can dodge the rope", shamim: 'Slow, but very tough on the rope',
-      arafat: "In Catch 'Em: flickers like a TV signal",
+      nanok: 'Heavy and stubborn', taposh: 'Quick on his feet', shamim: 'Slow, but very tough on the rope',
+      arafat: 'Smooth talker',
       nazmul: 'Basic', zakir: 'Basic', momotaz: 'Basic',
-      inan: 'Fast, zig-zags', shohag: 'Fast, zig-zags', saddam: 'Comes in a pack of 3',
-      murad: 'Fast, zig-zags', ferdous: "In Catch 'Em: fades in and out", mahi: "In Catch 'Em: fades in and out",
+      inan: 'Fast, zig-zags', shohag: 'Fast, zig-zags', saddam: 'Small and quick',
+      murad: 'Fast, zig-zags', ferdous: 'Film star', mahi: 'Film star',
       somrat: "In Catch 'Em: splits in two when roped", riyaz: "In Catch 'Em: splits in two when roped",
     },
     hero: {

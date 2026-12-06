@@ -7,7 +7,7 @@ import { t, fmt, getLang } from './i18n.js';
 import { preloadImages, getSprite } from './assets.js';
 import { CONFIG } from './config.js';
 import {
-  rankOf, headline, makeCardBlob, shareResult,
+  headline, makeCardBlob, shareResult,
   whatsappUrl, facebookUrl, downloadCard,
 } from './share.js';
 
@@ -141,7 +141,7 @@ function renderOver() {
   if (s.mode === 'lasso') {
     title.textContent = s.won ? t('lWinTitle') : t('lLostTitle');
     title.classList.add(s.won ? 'good' : 'bad');
-    $('overRank').textContent = t('rank')[rankOf(s)];
+    $('overRank').classList.add('hidden'); // no titles after a run (user, 2026-12-06)
     $('overReason').textContent = s.won ? t('lWinReason', { time: s.time }) : t('lOverSneak');
     $('overStats').innerHTML = [
       ['sLocked', fmt(s.locked)], ['sLevel', fmt(s.level)],
@@ -154,9 +154,10 @@ function renderOver() {
     // the hint line: what to go for next time
     $('overReason').textContent = !s.won ? (s.gotIn ? t('kLoseGang', { n: s.gotIn }) : t('kLoseSolo'))
       : s.nextStar ? t('kNextStar', { n: s.nextStar }) : t('kAllStars');
-    // stars sit next to the rank: earned ⭐, missed ☆
+    // the pill shows the stars only: earned ⭐, missed ☆
     const stars = '⭐'.repeat(s.stars ?? 0) + '☆'.repeat(Math.max(0, 3 - (s.stars ?? 0)));
-    $('overRank').textContent = `${stars} ${t('rank')[rankOf(s)]}`;
+    $('overRank').textContent = stars;
+    $('overRank').classList.remove('hidden');
     $('overStats').innerHTML = [
       ['sKicked', fmt(s.caught)], ['sGotIn', fmt(s.gotIn)],
       ['sHasina', t(s.won ? 'sHasinaOut' : 'sHasinaIn')], ['sBest', fmt(lastBest)],
@@ -331,6 +332,17 @@ window.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.mode === 'playing') { game.pause(); show('pause'); }
 });
+
+// ----- menu motion: specks drifting up behind the panel (look only; CSS animates them)
+{
+  const colors = ['#ffe15a', '#7cffb2', '#f42a41', '#ffffff'];
+  $('motes').innerHTML = Array.from({ length: 22 }, (_, i) => {
+    const size = 4 + Math.random() * 7;
+    return `<i style="left:${(Math.random() * 100).toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;`
+      + `background:${colors[i % colors.length]};--sway:${(Math.random() * 80 - 40).toFixed(0)}px;`
+      + `animation-duration:${(7 + Math.random() * 8).toFixed(1)}s;animation-delay:${(-Math.random() * 15).toFixed(1)}s"></i>`;
+  }).join('');
+}
 
 // ----- language: static text (data-i18n), how-to tables, dynamic lines
 function applyLang() {

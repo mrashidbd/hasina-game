@@ -79,7 +79,7 @@ an extension point).
 ```
 index.html ──loads──> js/main.js (UI glue)
                          ├── js/lasso.js (LassoGame extends Game: Catch 'Em mode)
-                         ├── js/share.js (share cards, ranks, headlines, challenge links)
+                         ├── js/share.js (share cards, headlines, challenge links)
                          ├── js/game.js (engine: Game class)
                          │      ├── js/map.js        (geometry + map data)
                          │      ├── js/config.js     (CONFIG: all tunables)
@@ -208,8 +208,9 @@ crooks that got in, max `gangMax` 8), `followers` (draw-only gang objects in act
   scaled by a **fairness factor** `clamp(dist/SPAWN_NOMINAL, 0.5, 1)` so clamped spawns
   on narrow phones aren't unfairly close.
   `def.group > 1` spawns extra pack members around the first (primary spawns only).
-- Summoners (`def.summons`), splitters (`def.splits`), dodgers (`def.dash`) and stealth
-  (`def.stealth`) only act in Catch 'Em now (`lasso.js`); Kick 'Em ignores those fields.
+- Summoners (`def.summons`) and splitters (`def.splits`) only act in Catch 'Em (`lasso.js`).
+  Packs (`group`), hiding (`stealth`) and rope dodging (`dash`) were removed from the data on
+  2026-12-06; the pack loop in `spawn()` is still there but nothing uses it.
 - **Spawn holes (both modes, 2026-11-18).** `warn()` opens a hole (`this.holes`, phase
   `'open'`, linked as `w.hole`) during `CONFIG.spawn.warnTime`. `spawn(type, at, primary,
   emerge = true)` → `emergeAt()` reuses that hole (or pops one open for packs/summons) and
@@ -283,7 +284,7 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
   Spawns go through `warn()` → `spawnPoint()`, up to a level-based cap.
 - **Sneaking**: `sneakT` → `startSneak()` turns one tier 2/3 lurker into `state: 'sneak'`,
   which runs straight to DHAKA (`near = 0` → red ring + red border). Within `gotInRadius`
-  → `gotIn()`: a shield throws it back, otherwise `lives--`; 0 lives → `gameOver('sneak')`.
+  → `sneakedIn()` (not `gotIn`: that name is the Kick 'Em counter on `Game`): a shield throws it back, otherwise `lives--`; 0 lives → `gameOver('sneak')`.
 - **Hero**: `hx, hy` (map units), `heroState: 'orbit' | 'chase' | 'return'`, `heroA` /
   `heroDir` (orbit around DHAKA at `orbitRadius`; `reverse()`), `chaseTarget` (a crook or
   a point). `onPointer`: in `ropeRange` → `throwRope(target)`, else chase until in reach,
@@ -291,7 +292,7 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
   afterwards.
 - **Rope** `{ phase: 'out' | 'back' | 'reel', x, y, tx, ty, target, cx, cy, auto, tug, autoT }`:
   - homing toward a tapped crook while `out`;
-  - `landLoop()` (stealth / dodge / miss);
+  - `landLoop()` (hit or miss);
   - reel: auto for 1 HP, else a tug meter (`reelPerTap / strength`, `pullBase × strength`/s,
     strength = `hp^strengthExp` × `mainPullMul`);
   - `snap()` → `state: 'dash'`, then lurk; costs points (`snapPenaltyMul` × the crook's points,
@@ -331,7 +332,7 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
   bars, 🔒 count, shake), the orbit circle, red sneak lines, `drawYanks()` (spinning arc
   into the jail), rope / loop / tug meter, the chase line, the hero, and the range ring.
 - **Same-type cap (2026-11-28):** `Game.roomFor(type)` / `countOf` (enemies + warnings) keep at
-  most `CONFIG.spawn.maxSameType` (2) of one character on the map in both modes. `spawn()` refuses
+  most `CONFIG.spawn.maxSameType` (1 since 2026-12-06) of one character on the map in both modes. `spawn()` refuses
   beyond that; pick sites choose something else: `rushWarn()` (classic), `pickAllowed()`
   (lasso summons, splits), lasso `pickType()`.
 - **Hero hand + pull (2026-11-28):** `HEROES[id].hands` holds the measured rope-hand point per
@@ -369,9 +370,8 @@ The only map label is Dhaka (`t('map.dhaka')`); the neighbour and sea labels wer
 
 ## Share loop (`js/share.js`, PLAN-v3 phase 1)
 - The game-over screen leads with a funny **headline** (`headline(s)`: Kick 'Em uses
-  `hlRushWin` / `hlRushLose` with the score), the score, a **rank** (`rankOf(s)`, thresholds
-  in `CONFIG.share`: Kick 'Em counts the score, Catch 'Em counts `locked` and a win is at
-  least rank 4) and a **share card** preview. Kick 'Em also shows its stars in the rank pill
+  `hlRushWin` / `hlRushLose` with the score), the score and a **share card** preview
+  (the rank titles were removed 2026-12-06). Kick 'Em shows its stars in the pill (`#overRank`)
   and a hint line (`kNextStar` / `kAllStars` / `kLoseGang` / `kLoseSolo`).
 - `drawCard(ctx, w, h, data)` draws the card on any canvas: portrait for the post
   (1080×1350) and story (1080×1920) images, landscape for the 1200×630 link preview;
