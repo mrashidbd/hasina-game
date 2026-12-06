@@ -39,6 +39,9 @@ export const CONFIG = {
     summonSpeedupPerWave: 0.05, // s, summon interval shrinks by this per wave
     normalProbe: 0.02, // map units, probe distance to orient the border normal
     targetInset: 0.05, // map units, border target sits this far inside the border
+    // No-spawn zones (ellipses in degrees): nobody pops up or lurks here. The Tripura pocket
+    // sits right beside Dhaka, so crooks there were on top of the jail from the start.
+    noGo: [{ lon: 91.75, lat: 23.7, rLon: 0.72, rLat: 0.95 }],
   },
   waves: {
     jitterMin: 0.7, // multiplier, lower spawn interval jitter

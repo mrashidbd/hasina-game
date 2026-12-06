@@ -1,5 +1,5 @@
 import {
-  BD, MYANMAR, INDIA, OTHER_LAND, ISLANDS, INDIA_EDGES, INDIA_LEN, DHAKA, BBOX, pointInPoly, distToPoly,
+  BD, MYANMAR, INDIA, OTHER_LAND, ISLANDS, INDIA_EDGES, INDIA_LEN, DHAKA, BBOX, proj, pointInPoly, distToPoly,
 } from './map.js';
 import {
   CHARACTERS, POWERUPS, MAIN_ID,
@@ -17,6 +17,15 @@ export const rand = (a, b) => a + Math.random() * (b - a);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /** Linear blend between two CONFIG values (the Kick Rush ramps). */
 const lerp = (a, b, k) => a + (b - a) * k;
+
+// CONFIG.spawn.noGo projected to map units once.
+const NO_GO = CONFIG.spawn.noGo.map((z) => {
+  const [x, y] = proj(z.lon, z.lat);
+  const [ex, ey] = proj(z.lon + z.rLon, z.lat - z.rLat);
+  return { x, y, rx: ex - x, ry: ey - y };
+});
+/** True inside a no-spawn zone (CONFIG.spawn.noGo). */
+export const noGo = (x, y) => NO_GO.some((z) => ((x - z.x) / z.rx) ** 2 + ((y - z.y) / z.ry) ** 2 < 1);
 
 export function weighted(pool) {
   const total = pool.reduce((s, [, w]) => s + w, 0);
@@ -283,7 +292,7 @@ export class Game {
       const d = rand(dMin, dMax);
       const x = clamp(px + nx * d, v.minX + m, v.maxX - m);
       const y = clamp(py + ny * d, v.minY + m, v.maxY - m);
-      if (pointInPoly(BD, x, y)) continue;
+      if (pointInPoly(BD, x, y) || noGo(x, y)) continue;
       if (!INDIA.some((ring) => pointInPoly(ring, x, y))) continue;
       if (distToPoly(BD, x, y) < CONFIG.spawn.minBorderDist) continue;
       return { x, y, tx: px - nx * CONFIG.spawn.targetInset, ty: py - ny * CONFIG.spawn.targetInset };

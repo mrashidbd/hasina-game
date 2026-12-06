@@ -3,6 +3,13 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-06 — No spawns in the Tripura pocket; SW kto-v24
+User marked the pocket east of Dhaka (Tripura, between the Comilla and Sylhet borders) on a
+screenshot: crooks popping up there are on top of the jail from the start.
+- New `CONFIG.spawn.noGo` (ellipses in degrees) and `noGo(x, y)` exported from `js/game.js`.
+  `Game.spawnPoint` (Kick 'Em) and `LassoGame.lurkOK` (Catch 'Em spawns, sneak holes, summons
+  and lurker waypoints) reject points inside it. Checked with 1,500 sampled points per mode.
+
 ## 2026-12-06 — One of each character, no hiding/dodging/packs, no rank titles, livelier menu; SW kto-v23
 User requests after playing the live build:
 - **One of each**: `CONFIG.spawn.maxSameType` 2 → 1, so a character never appears while the

@@ -277,7 +277,9 @@ in `collect()` + `pu.*`, `puName.*`, `puDesc.*` strings.
 
 ## Catch 'Em mode (`js/lasso.js`) — design v2
 Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
-- **Lurkers** live outside Bangladesh: `lurkPoint(near, maxDist)` / `lurkOK(x, y)`. A lurk
+- **Lurkers** live outside Bangladesh: `lurkPoint(near, maxDist)` / `lurkOK(x, y)`. Both modes
+  skip the no-spawn zones in `CONFIG.spawn.noGo` (the Tripura pocket beside Dhaka) via `noGo(x, y)`
+  from `js/game.js`. A lurk
   point is on Indian land, not in BD, `lurkMin..MaxBorderDist` from the border and on
   screen. `state: 'lurk'` wanders between waypoints with a per-tier turn timer
   (`turnTier3/2/Main`); speed comes from `lurkSpeed(def)` (tier 2 and Hasina are fast).

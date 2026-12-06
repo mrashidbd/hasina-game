@@ -3,7 +3,7 @@
 // and runs for Dhaka. The hero circles the jail at Dhaka, throws a rope at
 // taps (running over first when the target is out of reach) and flings caught
 // crooks into the jail. Locking up Hasina wins the game. Tunables: CONFIG.lasso.
-import { Game, rand, clamp, weighted, EMOJI_FONT, easeOutBack, easeOutCubic } from './game.js';
+import { Game, noGo, rand, clamp, weighted, EMOJI_FONT, easeOutBack, easeOutCubic } from './game.js';
 import { BD, INDIA, DHAKA, pointInPoly, distToPoly } from './map.js';
 import { CHARACTERS, MAIN_ID } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
@@ -129,9 +129,9 @@ export class LassoGame extends Game {
   }
 
   // ---------------------------------------------------------------- lurk ground
-  /** Valid lurker ground: Indian land, outside Bangladesh, near enough to the border. */
+  /** Valid lurker ground: Indian land, outside Bangladesh and the no-spawn zones, near enough to the border. */
   lurkOK(x, y) {
-    return !inside(x, y) && distToPoly(BD, x, y) <= L.lurkMaxBorderDist
+    return !inside(x, y) && !noGo(x, y) && distToPoly(BD, x, y) <= L.lurkMaxBorderDist
       && INDIA.some((ring) => pointInPoly(ring, x, y));
   }
 
