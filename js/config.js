@@ -66,8 +66,8 @@ export const CONFIG = {
     smallScore: 1, // score for a small leader (1 tap)
     seniorTaps: 3, // taps every senior leader takes
     seniorScore: 3, // score for a senior leader
-    gangMax: 8, // at most this many who got in come back behind Hasina
-    gatherTime: 1.6, // s between the clock reaching 0 and Hasina's hole opening
+    gangMax: 8, // at most this many of the crooks still on the map line up behind Hasina (the rest run off)
+    followSpeed: 3, // map units/s, the gang running to its place behind her
     mainDist: [1.1, 1.3], // map units from the border where Hasina's hole opens
     mainTaps: 20, // taps to kick Hasina out with an empty gang
     tapsPerGang: 2, // extra taps per gang member
@@ -90,7 +90,6 @@ export const CONFIG = {
   input: {
     hitRadiusMultiplier: 1.25, // multiplier, expands the enemy radius for taps
     minHitRadiusPx: 26, // px, minimum tap hit radius
-    powerupTapRadiusPx: 30, // px, power-up tap radius
   },
   combat: {
     knockback: 0.035, // map units, push-back when a tough intruder is hit
@@ -99,13 +98,6 @@ export const CONFIG = {
     wobbleFrequency: 5, // rad/s, wobble sine frequency
     wobbleAmplitude: 0.8, // multiplier, wobble sideways amplitude (× speed)
     hitFlashTime: 0.15, // s, white hit-flash duration
-  },
-  powerups: {
-    dropChance: 0.07, // probability, power-up drop chance on a catch
-    life: 6, // s, power-up lifetime
-    blinkTime: 1.5, // s, power-ups blink during their last this-many seconds
-    maxShield: 3, // count, maximum shields held
-    freezeTime: 4, // s, freeze duration
   },
   kick: {
     heroShowTime: 0.35, // s, hero stays on screen per kick
@@ -147,6 +139,7 @@ export const CONFIG = {
     musicVolume: 0.35, // volume, music track volume
     sfxVolume: 1, // volume, multiplier on file-playback volume
     tauntGap: 0.25, // s of silence between the end of one taunt line and the start of the next (Hasina's `clips.taunt`)
+    endDelay: 0.3, // s between the end of Hasina's last line (`clips.defeat`) and the ending sound
     reactGap: 0.9, // s, minimum time between two voiced crook reactions (synth in between)
     ownReactChance: 0.7, // 0–1, how often a character with its own sound uses it instead of the pool
   },
@@ -188,11 +181,7 @@ export const CONFIG = {
     firstSpawnDelay: 0.6,
     spawnEvery: 1.4, spawnSpeedup: 0.92, spawnEveryMin: 0.5, // s, × per level
     speedPerLevel: 0.05,
-    // sneaking in
-    sneakEvery: 9, sneakSpeedup: 0.88, sneakEveryMin: 3.5, // s, × per level
-    sneakSpeed: 0.22, sneakSpeedPerLevel: 0.02,             // map units/s
-    gotInRadius: 0.3,       // map units from Dhaka = got in
-    lives: 3,
+    rushTime: 45,           // s on the clock; at 0 Hasina comes and no new crooks do
     // PLAN-v4 finale: when Hasina arrives everyone lines up behind her; roped, they hold her back.
     finale: {
       joinDelay: [0.1, 0.3], // s, each crook reacts after a random delay in this range
@@ -213,17 +202,12 @@ export const CONFIG = {
       spotlightPx: 46, // px radius of the spotlight under Hasina
     },
     // Hasina
-    mainAfterLocked: 12,    // lockups before she can appear
-    mainDelay: [4, 12],     // s random delay before she appears
-    mainStay: 30,           // s on the map before she slips away
-    mainCooldown: 20,       // s before she comes back
+    mainStay: 30,           // s on the map (not counting time on the rope) before she gets away = run lost
     mainPoints: 1000,
-    winBonusPerLife: 500,
-    powerups: ['freeze', 'shield'],
   },
   // Share loop (js/share.js, PLAN-v3 phase 1).
   share: {
-    url: 'https://mrashidbd.github.io/hasina-game/', // canonical URL printed on cards / used in share links
+    url: 'https://game.caughtstudiobangla.com/', // canonical URL printed on cards / used in share links
     maxChallengeScore: 10000000, // sanity cap for ?c= values from links
   },
 };

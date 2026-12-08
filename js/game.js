@@ -2,11 +2,11 @@ import {
   BD, MYANMAR, INDIA, OTHER_LAND, ISLANDS, INDIA_EDGES, INDIA_LEN, DHAKA, BBOX, proj, pointInPoly, distToPoly,
 } from './map.js';
 import {
-  CHARACTERS, POWERUPS, MAIN_ID,
+  CHARACTERS, MAIN_ID,
 } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
 import { BASE_MODS } from './perks.js';
-import { sfx, play, playReact, playTaunt } from './audio.js';
+import { sfx, play, playReact, playTaunt, resetTaunts, playFinalLine } from './audio.js';
 import { t as tr, fmt } from './i18n.js';
 import { CONFIG } from './config.js';
 import { getSprite, getFrame, getFrameAt, hasPose, hasAnim } from './assets.js';
@@ -79,15 +79,12 @@ export class Game {
     this.combo = 0; // stays 0 in Kick Rush (no combos); Catch 'Em counts with it
     this.bestCombo = 0;
     this.lastCatch = -10;
-    this.shield = 0;
-    this.freezeT = 0;
     this.enemies = [];
     this.particles = [];
     this.floaters = [];
     this.kicks = []; // on-screen kick animations (screen px)
     this.fleeing = []; // caught intruders running away (screen px)
     this.quips = []; // reaction speech bubbles (screen px): { text, x, y, t, life }
-    this.powerups = []; // always empty in Kick Rush (no drops); Catch 'Em uses it
     this.warnings = []; // telegraphed spawns: { type, p, t }
     this.holes = []; // spawn holes in the ground: { x, y, w (px), t, phase, main }
     this.mods = { ...BASE_MODS }; // run modifiers (values in js/perks.js)
@@ -100,19 +97,18 @@ export class Game {
     this.waveStats = { taps: 0, hits: 0, leaks: 0 };
     this.mainCount = 0;
     this.recent = []; // character ids picked last (see pickFresh)
-    this.lives = 0; // Kick Rush has no hearts; Catch 'Em sets its own in reset()
-    this.maxLives = 0;
     this.won = false;
     this.reason = ''; // how the run ended: 'main' | 'win'
     this.leakFlash = 0;
     this.lastWarnSound = -1;
     this.lastPopSound = -1; // game time of the last "out of the hole" pop (throttle)
     // Kick Rush state (PLAN-v4): act 1 clock, who got in, Hasina's gang
-    this.act = 'rush'; // 'rush' | 'gather' | 'finale'
+    this.act = 'rush'; // 'rush' | 'finale'
     this.clock = CONFIG.rush.rushTime;
     this.gotIn = 0;
-    this.gang = []; // types of the crooks that got in (they come back behind Hasina)
-    this.followers = null; // the gang objects lined up behind Hasina (act 2 only)
+    this.gang = []; // types of the crooks still on the map when Hasina came (her gang)
+    this.followers = null; // those crooks, lined up behind Hasina (act 2 only)
+    resetTaunts(); // her lines play once per run
   }
 
   // ---------------------------------------------------------------- layout
@@ -344,7 +340,7 @@ export class Game {
     };
     if (def.tier === 2) e.hp = e.maxHp = R.seniorTaps; // every senior leader takes the same kicks
     if (def.tier === 1) {
-      // act 2: Hasina — her kicks and speed grow with the gang that got in.
+      // act 2: Hasina — her kicks and speed grow with the gang behind her.
       // Her speed is set by the length of her own walk, so the finale takes
       // the same time on every screen (holes sit closer on narrow phones).
       e.walk = this.walkToBorder(p);
@@ -353,32 +349,6 @@ export class Game {
     }
     if (emerge) this.emergeAt(e, p, def);
     this.enemies.push(e);
-    if (def.tier === 1) this.spawnFollowers(e);
-    // packs: spawn the rest of the group next to the first one
-    if (primary && def.group > 1) {
-      for (let i = 1; i < def.group; i++) {
-        const a = Math.random() * Math.PI * 2;
-        this.spawn(type, {
-          x: p.x + Math.cos(a) * CONFIG.spawn.packSpread, y: p.y + Math.sin(a) * CONFIG.spawn.packSpread,
-          tx: p.tx + rand(-CONFIG.spawn.packTargetJitter, CONFIG.spawn.packTargetJitter), ty: p.ty + rand(-CONFIG.spawn.packTargetJitter, CONFIG.spawn.packTargetJitter),
-        });
-      }
-    }
-  }
-
-  /** The crooks who got in earlier climb out of their own holes behind Hasina. */
-  spawnFollowers(main) {
-    this.followers = this.gang.map((type) => {
-      const def = CHARACTERS[type];
-      // Plain draw objects: `plain` skips the HP bar and name tag, they are
-      // never in `this.enemies` and can't be caught — a tap lands on Hasina.
-      return {
-        type, def, x: 0, y: 0, r: def.radius, hp: 1, maxHp: 1,
-        t: 0, seed: Math.random() * 10, hitFlash: 0, hop: 0, facing: 1, plain: true,
-      };
-    });
-    this.placeFollowers(main);
-    for (const f of this.followers) this.emergeAt(f, { x: f.x, y: f.y }, f.def);
   }
 
   /** Unit vector from Hasina's border target back through her (the hole side). */
@@ -389,7 +359,7 @@ export class Game {
   }
 
   /**
-   * The gang stands two abreast behind Hasina (CONFIG.rush.follow*), kept on
+   * The gang's places: two abreast behind Hasina (CONFIG.rush.follow*), kept on
    * screen: where the view ends the back rows close up instead of walking off.
    */
   placeFollowers(m) {
@@ -400,11 +370,11 @@ export class Game {
     this.followers.forEach((f, i) => {
       const back = R.followSpacing * (Math.floor(i / 2) + 1);
       const side = (i % 2 ? 1 : -1) * R.followSide;
-      f.x = clamp(m.x + u.x * back - u.y * side, v.minX + pad, v.maxX - pad);
-      f.y = clamp(m.y + u.y * back + u.x * side, v.minY + pad, v.maxY - pad);
+      // the spot it walks to (updateFollowers moves it there)
+      f.gx = clamp(m.x + u.x * back - u.y * side, v.minX + pad, v.maxX - pad);
+      f.gy = clamp(m.y + u.y * back + u.x * side, v.minY + pad, v.maxY - pad);
       f.tx = m.tx; f.ty = m.ty; // so they flee back toward the hole when the run ends
-      f.home = { x: f.x + u.x, y: f.y + u.y };
-      f.facing = m.facing;
+      f.home = { x: f.gx + u.x, y: f.gy + u.y };
     });
   }
 
@@ -531,14 +501,6 @@ export class Game {
     const px = ev.clientX - rect.left;
     const py = ev.clientY - rect.top;
 
-    // power-ups first
-    for (const pu of this.powerups) {
-      if (Math.hypot(this.sx(pu.x) - px, this.sy(pu.y) - py) < CONFIG.input.powerupTapRadiusPx) {
-        this.collect(pu);
-        return;
-      }
-    }
-
     this.stats.taps++; this.waveStats.taps++;
     let best = null; let bestD = Infinity;
     for (const e of this.enemies) {
@@ -648,34 +610,12 @@ export class Game {
 
   multiplier() { return Math.min(CONFIG.scoring.multiplierMax, 1 + Math.floor((this.combo - 1) / CONFIG.scoring.multiplierStep)); }
 
-  dropPowerup(x, y) {
-    const kinds = this.powerupKinds().filter((k) => k !== 'shield' || this.shield < CONFIG.powerups.maxShield);
-    const kind = kinds[Math.floor(Math.random() * kinds.length)];
-    this.powerups.push({ kind, x, y, t: 0, life: CONFIG.powerups.life });
-  }
-
-  /** Power-up kinds this mode can drop (overridden by other modes). */
-  powerupKinds() { return Object.keys(POWERUPS); }
-
-  collect(pu) {
-    this.powerups.splice(this.powerups.indexOf(pu), 1);
-    const def = POWERUPS[pu.kind];
-    if (pu.kind === 'freeze') this.freezeT = this.mods.freezeTime;
-    if (pu.kind === 'shield') this.shield = Math.min(CONFIG.powerups.maxShield, this.shield + 1);
-    this.floater(this.sx(pu.x), this.sy(pu.y) - 24, tr(`pu.${pu.kind}`), def.color, 1.2);
-    this.burst(pu.x, pu.y, def.color, 16);
-    if (pu.kind === 'freeze') sfx.freeze();
-    else if (pu.kind === 'shield') sfx.shield();
-    else sfx.power();
-  }
-
   breach(e) {
     this.enemies.splice(this.enemies.indexOf(e), 1);
     if (e.def.tier > 1) {
-      // Act 1: a crook that gets in costs nothing — it comes back behind Hasina.
+      // Act 1: a crook that gets in costs nothing but the point it was worth.
       this.gotIn++;
       this.stats.leaked++;
-      if (this.gang.length < CONFIG.rush.gangMax) this.gang.push(e.type);
       this.leakFlash = 0.35;
       sfx.leak();
       this.floater(this.sx(e.x), this.sy(e.y) - 20, tr('leaked'), '#ff5a6a', e.def.tier === 2 ? 1.3 : 1);
@@ -697,24 +637,32 @@ export class Game {
     setTimeout(() => this.hooks.onGameOver?.(this.summary()), 1100);
   }
 
-  /** Act 1 is over: the survivors run off and Hasina is announced. */
-  startGather() {
-    this.act = 'gather';
-    this.clock = CONFIG.rush.gatherTime;
+  /**
+   * The clock ran out: Hasina's hole opens at once, with no announcement, and
+   * everyone still on the map falls in behind it as her gang (CONFIG.rush.gangMax;
+   * any more run off). Her hole opens further out than the crooks' (CONFIG.rush.mainDist).
+   */
+  startFinale() {
+    const R = CONFIG.rush;
+    const left = this.enemies.filter((e) => e.def.tier > 1);
+    const join = left.slice(0, R.gangMax);
+    this.gang = join.map((e) => e.type); // finalePoint() and her toughness read the gang size
+    const p = this.finalePoint() || this.spawnPoint();
+    if (!p) return; // no free spot this instant: updatePlay tries again on the next frame
+    this.act = 'finale';
     this.warnings = []; // pending telegraphs are dropped; their holes close by themselves
-    for (const e of this.enemies) this.spawnFleeing(e); // neither scored nor "got in"
+    for (const e of left.slice(R.gangMax)) this.spawnFleeing(e); // neither scored nor "got in"
     this.enemies = [];
-    this.hooks.onBanner?.(tr('kComing'), this.gang.length ? tr('kComingGang', { n: this.gang.length }) : tr('kComingSub'));
+    for (const f of join) {
+      if (this.isEmerging(f)) this.emergeOut(f);
+      f.plain = true; // no HP bar, no name tag; never a target — a tap lands on Hasina
+      f.pose = null;
+    }
+    this.followers = join;
+    this.placeFollowers({ ...p, facing: 1 }); // they run to their places behind her hole
+    this.warn(MAIN_ID, p);
     sfx.boss();
     navigator.vibrate?.(80);
-  }
-
-  /** Act 2: Hasina's hole opens further out than the crooks' (CONFIG.rush.mainDist). */
-  startFinale() {
-    const p = this.finalePoint() || this.spawnPoint();
-    if (!p) { this.clock = 0.2; return; } // no free spot this instant: try again in a moment
-    this.act = 'finale';
-    this.warn(MAIN_ID, p);
   }
 
   /** Hasina is kicked back into her hole: the run is won. */
@@ -735,29 +683,36 @@ export class Game {
     this.shake = 0.5;
     this.flash = 0.3;
     this.hooks.onBanner?.(tr('kRushWin'), tr('kRushWinSub'));
-    playReact(e.def.clips?.defeat || e.def.sound, 0, true);
-    play('win');
+    // Her last line, then the ending sound once she has finished it.
+    const wait = playFinalLine(e.def.clips?.defeat, 'win');
     navigator.vibrate?.([60, 40, 60, 40, 120]);
     this.mode = 'over';
-    setTimeout(() => this.hooks.onGameOver?.(this.summary()), 1800);
+    setTimeout(() => this.hooks.onGameOver?.(this.summary()), Math.max(1800, wait * 1000 + 700));
   }
 
-  /** The gang climbs out with Hasina, then keeps its place behind her. */
+  /** The gang runs to its place behind Hasina's hole, then keeps that place while she walks. */
   updateFollowers(dt) {
     if (!this.followers?.length) return;
     const m = this.enemies.find((e) => e.def.tier === 1);
-    if (!m) return;
+    if (m && !this.isEmerging(m)) this.placeFollowers(m);
+    const speed = CONFIG.rush.followSpeed;
     for (const f of this.followers) {
       f.t += dt; // keeps the walk cycle and bobbing alive
-      if (this.isEmerging(f)) { f.emergeT -= dt; if (f.emergeT <= 0) this.emergeOut(f); }
+      f.hitFlash = Math.max(0, f.hitFlash - dt);
+      const dx = f.gx - f.x, dy = f.gy - f.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 1e-4) continue;
+      const step = Math.min(speed * dt, d); // never overshoot the spot
+      f.x += (dx / d) * step;
+      f.y += (dy / d) * step;
+      if (d > 0.03 && Math.abs(dx) > 0.01) f.facing = dx < 0 ? -1 : 1;
     }
-    if (!this.isEmerging(m)) this.placeFollowers(m); // they stay by their holes until she walks
   }
 
   summary() {
     const R = CONFIG.rush;
     return {
-      score: this.score, caught: this.stats.caught, gotIn: this.gotIn,
+      score: this.score, caught: this.stats.caught, gotIn: this.gotIn, gang: this.gang.length,
       won: this.won, reason: this.reason, hero: this.hero, mode: 'classic',
       wave: 1, mains: this.won ? 1 : this.stats.mains, // stats.mains keeps Catch 'Em's count
       stars: R.stars.filter((th) => this.score >= th).length,
@@ -811,13 +766,11 @@ export class Game {
 
   updatePlay(dt) {
     this.time += dt;
-    this.freezeT = Math.max(0, this.freezeT - dt);
 
-    // act clock: the rush countdown, then the short gather pause
-    this.clock -= dt;
-    if (this.clock <= 0) {
-      if (this.act === 'rush') this.startGather();
-      else if (this.act === 'gather') this.startFinale();
+    // act 1 clock; at 0 Hasina comes at once
+    if (this.act === 'rush') {
+      this.clock = Math.max(0, this.clock - dt);
+      if (this.clock <= 0) this.startFinale();
     }
 
     // act 1 spawning: one telegraph (sometimes two) on a shrinking interval
@@ -836,12 +789,7 @@ export class Game {
       if (w.t <= 0) { this.warnings.splice(this.warnings.indexOf(w), 1); this.spawn(w.type, w.p, true); }
     }
 
-    // power-ups expire (Catch 'Em only; the list stays empty in Kick Rush)
-    for (const pu of this.powerups) pu.t += dt;
-    this.powerups = this.powerups.filter((pu) => pu.t < pu.life);
-
     // intruders
-    const frozen = this.freezeT > 0;
     for (const e of [...this.enemies]) {
       e.t += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
@@ -854,7 +802,6 @@ export class Game {
         if (e.emergeT <= 0) this.emergeOut(e);
         continue;
       }
-      if (frozen) continue;
       const tx = e.phase === 0 ? e.tx : DHAKA[0];
       const ty = e.phase === 0 ? e.ty : DHAKA[1];
       const dx = tx - e.x, dy = ty - e.y;
@@ -991,21 +938,6 @@ export class Game {
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.fillText(tr('map.dhaka'), this.sx(DHAKA[0]), this.sy(DHAKA[1]) + Math.max(12, this.s * 0.1));
 
-    // power-ups
-    for (const pu of this.powerups) {
-      const x = this.sx(pu.x), y = this.sy(pu.y);
-      const fade = pu.life - pu.t < CONFIG.powerups.blinkTime ? (Math.sin(t * 20) > 0 ? 1 : 0.3) : 1;
-      const r = 18 + Math.sin(t * 6) * 2;
-      ctx.globalAlpha = fade;
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.strokeStyle = POWERUPS[pu.kind].color;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.font = `20px ${EMOJI_FONT}`;
-      ctx.fillText(POWERUPS[pu.kind].emoji, x, y + 1);
-      ctx.globalAlpha = 1;
-    }
-
     // spawn holes in the ground (they replaced the dashed warning rings)
     for (const h of this.holes) this.drawHole(h, t);
 
@@ -1070,10 +1002,6 @@ export class Game {
 
     // overlays
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (this.freezeT > 0) {
-      ctx.fillStyle = `rgba(111,211,255,${0.12 + 0.05 * Math.sin(t * 4)})`;
-      ctx.fillRect(0, 0, this.w, this.h);
-    }
     if (this.flash > 0) {
       ctx.fillStyle = `rgba(255,255,255,${this.flash})`;
       ctx.fillRect(0, 0, this.w, this.h);
@@ -1280,10 +1208,8 @@ export class Game {
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath(); ctx.ellipse(x, y + r * 0.9, r * 0.8, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
     }
-    const bob = Math.sin(e.t * 10 + e.seed) * (this.freezeT > 0 ? 0 : 2);
-    const frozen = this.freezeT > 0;
-    // Frozen uses the idle pose (getSprite falls back to walk).
-    const pose = e.pose ?? (frozen ? 'idle' : 'walk');
+    const bob = Math.sin(e.t * 10 + e.seed) * 2;
+    const pose = e.pose ?? 'walk';
     const sprite = getSprite(e.def, pose);
 
     if (sprite) {
@@ -1294,7 +1220,7 @@ export class Game {
       const out = emerging ? easeOutCubic(1 - e.emergeT / CONFIG.spawn.emergeTime) : 1;
       // Animation strip frame, or null (missing strip / still loading) → the
       // static sprite + faked poses below. Emerge follows the climb progress,
-      // roped crooks struggle, frozen holds walk frame 0, otherwise the walk
+      // roped crooks struggle, otherwise the walk
       // cycle runs (e.seed desyncs crowds walking in step).
       let frame = null;
       let emergeStrip = false; // an emerge strip rises by itself: no push-down
@@ -1302,7 +1228,6 @@ export class Game {
         frame = getFrameAt(e.def, 'emerge', out);
         emergeStrip = !!frame;
       } else if (pose === 'kicked') frame = getFrame(e.def, 'struggle', e.t);
-      else if (frozen) frame = getFrameAt(e.def, 'walk', 0);
       else if (pose === 'walk') frame = getFrame(e.def, 'walk', e.t + e.seed);
       // Strips carry their own bounce, so drop the code bob when one is playing.
       const feetY = y + (frame ? 0 : bob) + r * S.feetOffset + (emergeStrip ? 0 : (1 - out) * h);
@@ -1323,10 +1248,6 @@ export class Game {
       else ctx.drawImage(sprite, -h / 2, -h, h, h);
       if ('filter' in ctx) ctx.filter = 'none';
       ctx.restore();
-      if (frozen) {
-        ctx.fillStyle = 'rgba(160,230,255,0.45)';
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      }
       // HP bar above the sprite top (once it is fully out of the hole).
       if (!emerging && !e.plain && e.maxHp > 1) {
         const bw = r * 2, bh = 5;
@@ -1337,7 +1258,7 @@ export class Game {
       }
       // Name tag below the feet (once it is fully out of the hole).
       if (!emerging && !e.plain && e.def.tier <= 2) {
-        ctx.font = `700 ${Math.max(9, r * 0.45)}px system-ui, sans-serif`;
+        ctx.font = `700 ${Math.max(11, r * 0.5)}px system-ui, sans-serif`; // Bangla names need a little more size
         ctx.fillStyle = '#fff';
         ctx.fillText(tr(`char.${e.type}`).toUpperCase(), x, feetY + 10);
       }
@@ -1356,10 +1277,6 @@ export class Game {
     ctx.stroke();
     ctx.font = `${r * 1.25}px ${EMOJI_FONT}`;
     ctx.fillText(e.def.emoji, x, cy + bob + r * 0.06);
-    if (frozen) {
-      ctx.fillStyle = 'rgba(160,230,255,0.45)';
-      ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.fill();
-    }
 
     // HP bar
     if (!emerging && !e.plain && e.maxHp > 1) {
@@ -1371,7 +1288,7 @@ export class Game {
     }
     // name tag
     if (!emerging && !e.plain && e.def.tier <= 2) {
-      ctx.font = `700 ${Math.max(9, r * 0.45)}px system-ui, sans-serif`;
+      ctx.font = `700 ${Math.max(11, r * 0.5)}px system-ui, sans-serif`; // Bangla names need a little more size
       ctx.fillStyle = '#fff';
       ctx.fillText(tr(`char.${e.type}`).toUpperCase(), x, y + r + 10);
     }

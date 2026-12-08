@@ -91,7 +91,6 @@ const SYNTH = {
   wave: () => [523, 659, 784].forEach((f, i) => tone(f, 0.18, { type: 'triangle', delay: i * 0.1 })),
   boss: () => tone(110, 0.6, { type: 'sawtooth', vol: 0.1, slide: -40 }),
   leak: () => tone(220, 0.25, { type: 'sawtooth', vol: 0.08, slide: -140 }),
-  shield: () => tone(300, 0.3, { type: 'square', vol: 0.1, slide: -200 }),
   over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, { type: 'sawtooth', vol: 0.09, delay: i * 0.18 })),
   kick: () => { noise(0.13, 0.12); tone(150, 0.16, { type: 'sine', vol: 0.2, slide: -90, delay: 0.03 }); },
   warn: () => { tone(1100, 0.06, { type: 'sine', vol: 0.05 }); tone(1100, 0.06, { type: 'sine', vol: 0.05, delay: 0.1 }); },
@@ -128,6 +127,7 @@ export function play(id, arg) {
       g.gain.value = (SOUNDS[id]?.volume ?? 1) * CONFIG.audio.sfxVolume;
       src.connect(g).connect(ctx.destination);
       src.start();
+      return src; // so a voice line can be cut off (see playFinalLine)
     } catch { /* ignore playback errors */ }
     return;
   }
@@ -152,21 +152,42 @@ function ownClip(id) {
 }
 
 let tauntAt = -1e9; // ctx time the next taunt line may start (end of the last one + the gap)
-let tauntI = 0;
+let tauntI = 0; // taunt lines said so far this run
+let tauntSrc = null; // the line being said (cut off by her last line)
+/** A new run: her taunt lines start over. */
+export function resetTaunts() { tauntI = 0; tauntAt = -1e9; }
 /**
- * The next of a character's taunt lines, in order, back to back: CONFIG.audio.tauntGap s after the last one ended.
- * Called every frame while she is on the map, so the lines keep coming with a short pause.
+ * The next of a character's taunt lines: each is said once, in order, CONFIG.audio.tauntGap s
+ * after the last one ended; after the last line she stays quiet. Called every frame while
+ * she is on the map.
  */
 export function playTaunt(ids) {
-  if (muted || !ctx || ctx.currentTime < tauntAt) return;
-  const loaded = ids.filter((c) => buffers.has(c));
-  if (!loaded.length) return;
-  const clip = loaded[tauntI++ % loaded.length];
+  if (muted || !ctx || tauntI >= ids.length || ctx.currentTime < tauntAt) return;
+  const clip = ids[tauntI++];
+  if (!buffers.has(clip)) return;
   tauntAt = ctx.currentTime + buffers.get(clip).duration + CONFIG.audio.tauntGap;
-  play(clip);
+  tauntSrc = play(clip);
 }
-/** The defeat line cuts the taunts off for a moment (it must not be talked over). */
-export function hushTaunts() { if (ctx) tauntAt = ctx.currentTime + 2; }
+/** No more taunts this run, and the one being said stops (the defeat line must not be talked over). */
+export function hushTaunts() {
+  tauntI = Infinity;
+  try { tauntSrc?.stop(); } catch { /* already over */ }
+  tauntSrc = null;
+}
+
+/**
+ * Her last line (`clips.defeat`, when she is kicked out or jailed), then the ending sound
+ * `endId` CONFIG.audio.endDelay s after the line is over. Returns the wait before the
+ * ending sound in s (0 when the line can't play: the ending sound comes at once).
+ */
+export function playFinalLine(id, endId) {
+  hushTaunts();
+  const buf = !muted && ctx ? buffers.get(id) : null;
+  if (buf) play(id);
+  const wait = buf ? buf.duration + CONFIG.audio.endDelay : 0;
+  setTimeout(() => play(endId), wait * 1000);
+  return wait;
+}
 
 /**
  * A crook's reaction when kicked or jailed: one of the character's own clips when it has any
@@ -180,7 +201,7 @@ export function playReact(id, arg, always = false) {
   const quiet = !always && ctx.currentTime - reactAt < CONFIG.audio.reactGap;
   if (!quiet && (always || Math.random() < CONFIG.audio.ownReactChance)) {
     const clip = ownClip(id);
-    if (clip) { reactAt = ctx.currentTime; if (always) hushTaunts(); return play(clip, arg); }
+    if (clip) { reactAt = ctx.currentTime; return play(clip, arg); }
   }
   const pool = REACT_IDS.filter((r) => buffers.has(r) && (r !== lastReact || REACT_IDS.length === 1));
   if (!pool.length || quiet) {
@@ -200,8 +221,6 @@ export const sfx = {
   combo: () => play('combo'),
   close: () => play('close'),
   power: () => play('power'),
-  freeze: () => play('freeze'),
-  shield: () => play('shield'),
   wave: () => play('wave'),
   cleared: () => play('cleared'),
   boss: () => play('boss'),

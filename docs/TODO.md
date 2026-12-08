@@ -5,19 +5,41 @@ you notice but don't fix. The longer feature wishlist is in README.md → "Roadm
 
 ## Repo / deploy
 - [x] `main` branch created and pushed (2026-11-09).
-- [x] GitHub Pages enabled with source "GitHub Actions" (2026-11-09).
-- [x] `main` allowed to deploy; site live at https://mrashidbd.github.io/hasina-game/ (2026-11-09).
+- [x] GitHub Pages removed (2026-12-07, user request): site deleted, workflow disabled on
+      GitHub, `.github/workflows/pages.yml` deleted.
+- [x] New address (2026-12-08): live at https://game.caughtstudiobangla.com/, share URL, og tags
+      and `icons/og-image.jpg` updated, `tools/deploy.sh` written.
+- [ ] Players who installed the game from the old github.io address keep a dead app; nothing
+      can redirect them (the old site is deleted). Tell them the new link when sharing.
+- [ ] Not checked on the new host: the Facebook / WhatsApp link preview (use Facebook's Sharing
+      Debugger once) and installing the PWA on a real phone.
 - [ ] Make `main` the repo's default branch (still `claude/modest-bohr-vzpqz0`) and then
-      retire the old branch. Note the old branch can no longer deploy to Pages.
+      retire the old branch.
 
 ## Known issues / rough edges (found in code review, 2026-11-05)
-- [ ] Power-up descriptions in the how-to ("Freezes everyone for 4s") show base values,
-      not values boosted by the Cold Storage perk.
 - [ ] Gameplay pass 1 (warnings, perks, splitter) not yet balance-tested on a real phone.
 - [ ] No automated tests. Pure logic (map geometry, `multiplier`, `pickFresh`, the rush
       ramps) could be unit-tested with `node --test` without a build step.
 - [ ] `spawnPoint()` can return `null` after 40 tries, silently dropping that intruder.
       Unlikely, but worth knowing when tuning spawn constants.
+
+## 2026-12-07 rework (45 s Catch 'Em clock, sudden Hasina, nicknames, new menu)
+- [ ] Nothing of this was played on a real phone. Tune there: the 45 s Catch 'Em clock
+      (`CONFIG.lasso.rushTime`) and its level pace (`levelEvery` 6: how many levels fit in
+      45 s, is the map full enough when Hasina comes), `mainStay` 30 s, and in Kick 'Em the
+      gang made of crooks still on the map (`gangMax`, `followSpeed`).
+- [ ] The how-to roster shows 500 pts for Hasina (`CHARACTERS.hasina.points`), but in Catch 'Em
+      she is worth `CONFIG.lasso.mainPoints` = 1000 (mismatch from before this rework).
+- [ ] The `tagline` string ("They keep saying they're coming back.") is off the menu; it is now
+      only used on the quick-play screen (`#quick`). Decide: keep it there, bring it back, or drop it.
+- [ ] The Bangla nicknames on the canvas use the system font (`system-ui`); check how they look
+      on phones without a good Bangla font. (The bundled "KTO Bangla" font is only loaded for
+      share cards.)
+- [ ] Leftovers in the code: `CONFIG.waves.mainHpPerAppearance` / `mainCount` (Hasina comes
+      once per run now), the unused pack loop in `LassoGame.spawn()` and `CONFIG.spawn.packSpread`,
+      the unused strings `hudLevel` and `hudWave`.
+- [ ] `docs/PLAN-lasso.md` and `docs/PLAN-v4.md` still describe sneak-ins, lives, power-ups and
+      "Hasina after 12 lockups"; they are history now (ARCHITECTURE and README are current).
 
 ## PLAN-v4 build (2026-12-05)
 - [ ] Play-test Kick 'Em on a real phone: star thresholds (`CONFIG.rush.stars` 40/70/100),
@@ -42,7 +64,7 @@ you notice but don't fix. The longer feature wishlist is in README.md → "Roadm
 
 ## Share loop (PLAN-v3 phase 1)
 - [ ] Test sharing on real phones: Android Chrome, iOS Safari, Facebook/Messenger in-app browsers.
-- [ ] After deploy, run the Facebook Sharing Debugger on the live URL (and a `?c=` URL) to refresh
+- [ ] After the deploy to the new address, run the Facebook Sharing Debugger on the live URL (and a `?c=` URL) to refresh
       the cached preview.
 
 ## Art v3 / sprite animation (2026-11-18)
@@ -61,8 +83,8 @@ you notice but don't fix. The longer feature wishlist is in README.md → "Roadm
 - [ ] Art and sound files for all characters (prompts in `docs/prompts/`; drop into `assets/`, run `node tools/build-assets.mjs`).
 
 ## Rope 'Em! mode (branch `lasso`)
-- [ ] Play-test v2 balance on a phone: sneak interval/speed, lurker speeds, Hasina pull
-      (`mainPullMul`), `mainAfterLocked`, level pace.
+- [ ] Play-test balance on a phone: lurker speeds, Hasina pull (`mainPullMul`), level pace
+      (see the 2026-12-07 block above for the clock).
 - [ ] On narrow portrait phones little Indian land is on screen, so lurkers crowd the left
       and right edges; consider a lurk band that hugs the border more tightly there.
 - [x] Live: `lasso` merged into `main` (2026-11-12).

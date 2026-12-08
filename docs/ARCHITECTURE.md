@@ -6,7 +6,7 @@ Line references are approximate — search for the function name.
 
 ## Configuration
 All numbers that shape gameplay live in `CONFIG` (`js/config.js`), grouped as `layout`,
-`spawn`, `waves`, `scoring`, `input`, `combat`, `powerups`, `kick`, `sprites`, `audio`, `fun`,
+`spawn`, `waves`, `scoring`, `input`, `combat`, `kick`, `sprites`, `audio`, `fun`,
 `lasso` (with `lasso.finale`), `rush` (Kick 'Em) and `share`. Formulas below show the default values; the code reads them as
 `CONFIG.<group>.<key>`. `BASE_MODS` in `js/perks.js` holds per-run modifiers copied to
 `game.mods` each run (the perk/upgrade screen was removed on 2026-11-12; the modifiers stay as
@@ -22,7 +22,7 @@ an extension point).
 - Full-body sprites: when a sprite exists, `drawEnemy`/`drawFleeing` draw it without the
   circle, height `rpx(r) × CONFIG.sprites.heightMul` (3.6), feet at `y + rpx(r) × feetOffset`,
   mirrored by `e.facing` (sign of horizontal velocity; art faces right). Poses: `walk`,
-  `idle` while frozen, `kicked` while fleeing. Hit flash uses `ctx.filter = brightness(2.2)`.
+  `kicked` while fleeing (the frozen `idle` pose went with the power-ups, 2026-12-07). Hit flash uses `ctx.filter = brightness(2.2)`.
 - **One image per character** is enough (the generated art is just enemy `walk.png` /
   hero `ready.png`). `hasPose(def, pose)` tells whether a pose file exists; when it doesn't,
   poses are faked with transforms: walk = ±4° waddle, kicked = −18° lean + squash, hero kick
@@ -54,9 +54,18 @@ an extension point).
   otherwise the synth function named by `SOUNDS[id].synth`. `preloadSounds()` runs after
   the first user gesture (`unlockAudio`). `sfx.*` are thin wrappers around `play`.
 - A character may have several clips (`<id>.mp3`, `<id>-1.mp3` …: `OWN_CLIPS` in `sounds.js`). Roles come
-  from `def.clips` (Hasina): `taunt` lines loop in order, back to back, while she is on the map (`playTaunt`,
-  `CONFIG.audio.tauntGap` s of silence between clips, from `Game.updateEffects`); `defeat` plays through `playReact(id, arg, true)`
-  when she is kicked out / jailed and hushes the taunts.
+  from `def.clips` (Hasina, both modes; since 2026-12-07):
+  - `taunt`: `playTaunt(ids)` is called every frame while she is on the map (from
+    `Game.updateEffects`). Each of her 3 lines is said **once**, in order, `CONFIG.audio.tauntGap` s
+    after the one before ended; then she is quiet (no loop). `resetTaunts()` (from `Game.reset()`)
+    starts them over for a new run.
+  - `defeat`: `playFinalLine(id, endId)` plays her 4th line when she is kicked out (Kick 'Em
+    `rushWin`) or lands in the jail (Catch 'Em `win()`; no longer at the moment the rope is pulled
+    in), then the ending sound (`win`) `CONFIG.audio.endDelay` (0.3 s) after the line is over. It
+    returns that wait in s (0 when the line can't play) and the callers delay the result screen
+    to fit (`max(1800 | 1600, wait · 1000 + 700)` ms).
+  - `hushTaunts()` stops the line being said and ends the taunts for the run (`playFinalLine`
+    calls it). `play()` returns the source node of a file sound so a line can be cut off.
 - Crook reactions: `playReact(id)` plays the character's own file (`assets/sfx/enemies/<id>`, 70%:
   `CONFIG.audio.ownReactChance`) or a random file from the pool `assets/sfx/react/*` (`REACT_IDS` in
   `sounds.js`, built from the manifest). **The pool is empty since 2026-12-05** (the user did not like
@@ -66,7 +75,7 @@ an extension point).
 - Files are generated with `tools/gen-sfx.mjs` from `tools/sfx/list.mjs` (ElevenLabs, key in `.env`).
 - `SOUNDS` ids: `enemy_<id>` (catch reaction, synth `catch` pitched by combo), `hero_<id>`
   (kick impact, synth `kick`), and the game sounds of `docs/prompts/sound-design.md` §3 (hit,
-  miss, catch, combo, close, power, freeze, shield, wave, cleared, warn, boss, leak, over,
+  miss, catch, combo, close, power, wave, cleared, warn, boss, leak, over,
   record, tap), each with a synth fallback. `warn` is rate-limited
   (`CONFIG.waves.warnThrottle`).
 - Music: `playMusic('menu'|'game'|'boss')` / `stopMusic()` with looping `<audio>` elements,
@@ -99,9 +108,9 @@ three **hooks** passed to the constructor by `main.js`:
 
 | Hook | Called | Used for |
 |---|---|---|
-| `onHud(game)` | every frame | score; classic: time left, got in; lasso: level, jailed, lives, combo, shields (main.js caches last values to avoid DOM churn) |
-| `onBanner(title, sub)` | run start, Hasina coming, win, level-up… | big centered banner text |
-| `onGameOver(summary)` | 1.1–1.8 s after the run ends (win or loss) | game-over screen, high score save |
+| `onHud(game)` | every frame | both modes: score, time left (`game.clock`, 0 once Hasina is there); classic: got in; lasso: jailed, combo + combo bar (main.js caches last values to avoid DOM churn). Level and lives are no longer in the HUD (2026-12-07) |
+| `onBanner(title, sub)` | run start, Catch 'Em finale, win, level-up… (Kick 'Em has no "Hasina is coming" banner any more) | big centered banner text |
+| `onGameOver(summary)` | 1.1–1.8 s after the run ends (win or loss); later on a win when Hasina's last line is longer | game-over screen, high score save |
 
 ## Game modes
 There are two **play modes**, each a `Game` instance on the same canvas (`main.js`
@@ -114,7 +123,7 @@ and saves `kto-mode`. `window.__game` is always the active one.
 
 Override points in `Game` that the lasso mode uses: `updateEffects(dt)` (cosmetics, all
 modes) / `updatePlay(dt)` (simulation), `nextWave()`, `spawn()`, `spawnPoint()`,
-`onPointer()`, `powerupKinds()`, `usesStealth` (getter: classic `false`, lasso `true`),
+`onPointer()`,
 `drawLayer(t)` (after kicks), `drawHint(t)`, `drawBossBar()` (both call the shared
 `drawBar(fill, color, label)`), `summary()`, `gameOver()`. `e.pose` (optional) overrides the
 sprite pose in `drawEnemy`; `e.plain` hides the HP bar and name tag (the finale followers of
@@ -142,7 +151,7 @@ both modes).
   play area. Convert with `sx(x)`, `sy(y)`; `rpx(r)` converts a radius with a 15 px minimum so
   things stay tappable on phones.
 - `this.view` is the visible rectangle in map units, used to clamp spawns on screen.
-- Particles and floaters are stored in **screen pixels**, enemies/power-ups in map units.
+- Particles and floaters are stored in **screen pixels**, enemies in map units.
 
 ## Map data (`js/map.js`)
 - Source: Natural Earth 10m Admin-0 countries (public domain). `tools/build-map.mjs`
@@ -168,8 +177,9 @@ both modes).
 
 ## Kick 'Em run: "Kick Rush" (`game.js`, PLAN-v4, 2026-12-05)
 One run = two acts, about a minute. All numbers: `CONFIG.rush`. State: `act`
-(`'rush' | 'gather' | 'finale'`), `clock` (s left in the act), `gotIn`, `gang` (types of the
-crooks that got in, max `gangMax` 8), `followers` (draw-only gang objects in act 2).
+(`'rush' | 'finale'`; the `'gather'` pause was removed 2026-12-07), `clock` (s left in act 1),
+`gotIn` (count only), `gang` (types of the crooks still on the map when Hasina came, max
+`gangMax` 8), `followers` (those same enemy objects, in act 2).
 1. `start()` → `reset()` → `nextWave()`: `act = 'rush'`, `clock = rushTime` (45 s), banner.
    There are no waves, queue or breaks any more (`wave` stays 1).
 2. **Act 1** (`updatePlay`): every `lerp(spawnStart, spawnEnd, rushK()) · rand(0.7, 1.3)` s
@@ -179,23 +189,33 @@ crooks that got in, max `gangMax` 8), `followers` (draw-only gang objects in act
    `def.speed · lerp(speedStart, speedEnd, rushK())`. A telegraph is `warn(type, p?)`: it opens
    a hole and stores `{type, p, t}` in `this.warnings`; after `warnTime` → `spawn(type, p, true)`.
 3. `catch()`: small leader `smallScore` (1), senior `seniorScore` (3; all seniors have
-   `seniorTaps` = 3 HP here). No combos, bonuses or power-ups. `breach()` of a tier 2/3:
-   `gotIn++`, the type joins `gang`; no penalty and no hearts.
-4. `clock ≤ 0` → `startGather()`: pending telegraphs dropped, everyone on the map flees
-   (not scored), "HASINA IS COMING!" banner, `clock = gatherTime` (1.6 s) → `startFinale()`.
+   `seniorTaps` = 3 HP here). No combos or bonuses. `breach()` of a tier 2/3:
+   `gotIn++` (HUD "GOT IN"); no penalty, no hearts, and he does **not** join the gang any more.
+4. `clock ≤ 0` → `startFinale()` at once: no banner, no pause. If `finalePoint()` finds no
+   spot it returns and `updatePlay` calls it again on the next frame (`act` is still `'rush'`).
+   - The tier 2/3 crooks on the map are split: the first `gangMax` (8) become the gang, the
+     rest flee (`spawnFleeing`: neither scored nor "got in"). Pending telegraphs are dropped.
+   - The gang members are the same enemy objects, moved from `enemies` to `followers` with
+     `plain = true` (no HP bar, no name tag) and `pose = null`; one still climbing out of its
+     hole is popped out first. `gang` = their types. `spawnFollowers` no longer exists.
+   - `sfx.boss()` + vibrate, then Hasina is telegraphed at the finale point.
 5. **Act 2**: `finalePoint()` tries `mainTries` spawn points in the `mainDist` band and keeps
    the one with the longest real walk (`walkToBorder(p)`: the straight path can clip a bulge of
    the border early) plus the most room behind it on screen for the gang. Hasina spawns with
    `hp = mainTaps + tapsPerGang · gang`, `e.walk`, and `speed = e.walk / mainTime ·
    (1 + gangSpeedUp · gang)`, so the finale lasts the same on every screen. Each tap pushes her
    `mainKnockback · e.walk` back toward her hole (never past it).
-6. `spawnFollowers(main)`: one plain object per gang member, placed by `placeFollowers()` two
-   abreast behind her (`followSpacing`, `followSide`, clamped to the view), each climbing out of
-   its own hole. They are not in `enemies`; a tap on one counts as a tap on Hasina.
-7. Endings: Hasina's HP at 0 → `rushWin()` (+`winBonus`, her `defeat` clip, confetti);
-   Hasina inside Bangladesh → `gameOver('main')`. The score counts either way.
-   `summary()`: `{ score, caught, gotIn, won, reason, stars, nextStar, hero, mode }`
-   (`stars` = thresholds of `CONFIG.rush.stars` reached; `nextStar` = the next one or 0).
+6. `placeFollowers(m)` gives every follower a goal `gx, gy`: two abreast behind her
+   (`followSpacing`, `followSide`, clamped to the view). It runs once for her hole in
+   `startFinale()` and then every frame once she is out. `updateFollowers(dt)` moves each one
+   toward its goal at `followSpeed` (3 map units/s, never overshooting). They are not in
+   `enemies`; a tap on one counts as a tap on Hasina.
+7. Endings: Hasina's HP at 0 → `rushWin()` (+`winBonus`, `playFinalLine` = her `defeat` clip
+   then the `win` sound, confetti); Hasina inside Bangladesh → `gameOver('main')`. The score
+   counts either way.
+   `summary()`: `{ score, caught, gotIn, gang, won, reason, stars, nextStar, hero, mode }`
+   (`gang` = gang size, used for the lose hint `kLoseGang`; `stars` = thresholds of
+   `CONFIG.rush.stars` reached; `nextStar` = the next one or 0).
 
 ## Spawning
 - `spawnPoint()`: pick a random point along `INDIA_EDGES` (length-weighted), push it
@@ -207,15 +227,15 @@ crooks that got in, max `gangMax` 8), `followers` (draw-only gang objects in act
 - `spawn(type, at?, primary = !at)`: creates the enemy object. If `primary`, speed is
   scaled by a **fairness factor** `clamp(dist/SPAWN_NOMINAL, 0.5, 1)` so clamped spawns
   on narrow phones aren't unfairly close.
-  `def.group > 1` spawns extra pack members around the first (primary spawns only).
 - Summoners (`def.summons`) and splitters (`def.splits`) only act in Catch 'Em (`lasso.js`).
   Packs (`group`), hiding (`stealth`) and rope dodging (`dash`) were removed from the data on
-  2026-12-06; the pack loop in `spawn()` is still there but nothing uses it.
+  2026-12-06; the pack loop is gone from `Game.spawn()` (2026-12-07) and still sits unused in
+  `LassoGame.spawn()`. Both only act before `mainCame` (see Catch 'Em).
 - **Spawn holes (both modes, 2026-11-18).** `warn()` opens a hole (`this.holes`, phase
   `'open'`, linked as `w.hole`) during `CONFIG.spawn.warnTime`. `spawn(type, at, primary,
   emerge = true)` → `emergeAt()` reuses that hole (or pops one open for packs/summons) and
   sets `e.emergeT = emergeTime` (0.45 s): the enemy is tappable/ropable but doesn't move,
-  summon, sneak or breach, and `drawEnemy` draws it rising and clipped at the hole's centre
+  summon or breach, and `drawEnemy` draws it rising and clipped at the hole's centre
   line. `emergeOut()` ends it (hop, dust, throttled `sfx.pop`); a hit or a rope ends it
   early. Then the hole closes (`holeCloseTime`). Splitter children pass `emerge = false`.
   `updateHoles` runs in `updateEffects` (animates in every mode, freezes on pause). Hasina's
@@ -257,26 +277,32 @@ Movement: head to `(tx,ty)`; within 0.03 switch `phase = 1` and head to `DHAKA`.
   gang follower under the tap (counts as Hasina), else a miss (ripple). Hit → `damage(e, 1)`.
 - `damage()`: if HP remains → crooks are knocked back 0.035 units away from the border target,
   Hasina `mainKnockback · e.walk` toward her hole. HP ≤ 0 → `catch()`.
-- `catch()` / `breach()`: see "Kick 'Em run" above. `multiplier()`, `comboLeft()`,
-  `dropPowerup()` and `collect()` stay in `Game` because Catch 'Em uses them.
+- `catch()` / `breach()`: see "Kick 'Em run" above. `multiplier()` and `comboLeft()`
+  stay in `Game` because Catch 'Em uses them.
 - Stats: `this.stats` (`caught`, `taps`, `hits`, `leaked`, `mains`). `summary()` builds the
   object passed to `onGameOver`.
 
 ## Run modifiers (`js/perks.js`)
 `game.mods` is reset to `BASE_MODS` each run; gameplay code reads these instead of
-constants: `tapRadius` (× hit radius), `knockback` (× 0.035 push), `dropBonus` (+ drop
-chance), `comboWindow` (s), `freezeTime` (s). The upgrade screen that changed them was
+constants: `tapRadius` (× hit radius), `knockback` (× 0.035 push), `comboWindow` (s).
+(`dropBonus` and `freezeTime` went with the power-ups.) The upgrade screen that changed them was
 removed (2026-11-12, "keep it simple for all ages").
 
-## Power-ups (Catch 'Em only since 2026-12-05)
-`POWERUPS` in `js/data/enemies.js` holds emoji/colour only; effects are hard-coded in
-`Game.collect()`. Only two exist (2026-11-12): freeze → `freezeT = mods.freezeTime` (4 s),
-shield → `+1` up to `MAX_SHIELD` (3; not dropped when full). Power-ups
-live 6 s and blink in the last 1.5 s. Adding a power-up = entry in `POWERUPS` + branch
-in `collect()` + `pu.*`, `puName.*`, `puDesc.*` strings.
+## Power-ups (removed 2026-12-07)
+Freeze and Shield are gone from the whole game: `POWERUPS`, `CONFIG.powerups`,
+`CONFIG.input.powerupTapRadiusPx`, `collect()` / `dropPowerup()` / `powerupKinds()`, the state
+`freezeT` / `shield` / `powerups`, `mods.freezeTime` / `mods.dropBonus`, the HUD shield, the
+how-to table and the `pu*` strings. Nothing replaces them.
 
-## Catch 'Em mode (`js/lasso.js`) — design v2
-Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
+## Catch 'Em mode (`js/lasso.js`)
+Tunables: `CONFIG.lasso`; first design in `docs/PLAN-lasso.md` (its sneak-ins, lives and
+"Hasina after 12 lockups" no longer apply). `wave` mirrors `level`.
+- **Run shape (2026-12-07)**: `clock = rushTime` (45 s) counts down in `updatePlay`. At 0
+  `startFinale()` runs (again every frame until a spot is found) and sets `mainCame = true`.
+  From then on: no spawns, no summons, no splitter children, no level-ups. Hasina comes once.
+  Jail her → win; `mainStay` s without that → the run is lost. There are no sneak-ins and no
+  lives (`startSneak`, `sneakedIn`, state `'sneak'`, `sneakT`, `lives`, `CONFIG.lasso.sneak*`,
+  `gotInRadius`, `mainAt`, `mainAfterLocked`, `mainDelay`, `mainCooldown` are all gone).
 - **Lurkers** live outside Bangladesh: `lurkPoint(near, maxDist)` / `lurkOK(x, y)`. Both modes
   skip the no-spawn zones in `CONFIG.spawn.noGo` (the Tripura pocket beside Dhaka) via `noGo(x, y)`
   from `js/game.js`. A lurk
@@ -284,9 +310,6 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
   screen. `state: 'lurk'` wanders between waypoints with a per-tier turn timer
   (`turnTier3/2/Main`); speed comes from `lurkSpeed(def)` (tier 2 and Hasina are fast).
   Spawns go through `warn()` → `spawnPoint()`, up to a level-based cap.
-- **Sneaking**: `sneakT` → `startSneak()` turns one tier 2/3 lurker into `state: 'sneak'`,
-  which runs straight to DHAKA (`near = 0` → red ring + red border). Within `gotInRadius`
-  → `sneakedIn()` (not `gotIn`: that name is the Kick 'Em counter on `Game`): a shield throws it back, otherwise `lives--`; 0 lives → `gameOver('sneak')`.
 - **Hero**: `hx, hy` (map units), `heroState: 'orbit' | 'chase' | 'return'`, `heroA` /
   `heroDir` (orbit around DHAKA at `orbitRadius`; `reverse()`), `chaseTarget` (a crook or
   a point). `onPointer`: in `ropeRange` → `throwRope(target)`, else chase until in reach,
@@ -301,17 +324,21 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
     `snapPenaltyMain` for Hasina, never below 0). Without taps for `idleBreakAfter` s the tug
     meter drains `idleBreakMul`× faster (`r.idle`).
 - **Lockup**: `lockUp(e)` scores the catch (combo) and pushes a yank; `updateYanks()` lands
-  it in `jail` (types) after `yankTime`, `locked++`, and levels up every `levelEvery`. A
-  Hasina landing → `win()` (bonus `winBonusPerLife × lives`, confetti, `won = true`, the
-  game-over screen in "YOU WIN!" style).
-- **Hasina**: scheduled (`mainAt`) once `locked ≥ mainAfterLocked` and the cooldown is over.
-  She never sneaks; after `mainStay` s unroped → `mainSlip()` (fades away, `mainCooldown`).
+  it in `jail` (types) after `yankTime`, `locked++`, and levels up every `levelEvery` (not
+  after `mainCame`). Levels still raise the spawn rate, the cap and the speeds; only the HUD
+  stat is gone (the "LEVEL n!" banner stays). A
+  Hasina landing → `win()` (no bonus: her `mainPoints` 1000 × combo was scored in `lockUp`;
+  confetti, `won = true`, `playFinalLine` = her last line from inside the jail then the `win`
+  sound, the game-over screen in "YOU WIN!" style).
+- **Hasina**: comes when the clock hits 0 (above). `mainT` counts her time on the map (not
+  while roped or still climbing out); at `mainStay` (30 s) → `mainSlip()`: she is hauled away,
+  `endFinale(lFinaleGone)`, then `gameOver('escaped')` = lost ("SHE GOT AWAY!").
   `drawBossBar` shows her time left or the reel progress.
 - **Finale (PLAN-v4, 2026-12-05; `CONFIG.lasso.finale`, state `finale`, `finaleAt`, `trail`)**:
-  - `startFinale()` (when `mainAt` runs out): `finalePoint()` picks, out of `tries` lurk
+  - `startFinale()` (when `clock` reaches 0): `finalePoint()` picks, out of `tries` lurk
     points, the one with the most room behind it (Dhaka → point, inside the view) for the
-    line, and telegraphs her there. Other telegraphs are cancelled; while `finale` is true
-    there are no spawns, sneak-ins, summons or level-ups.
+    line, and telegraphs her there. Other telegraphs are cancelled. (`finale` is true
+    while the line exists; the "nothing new" rule hangs on `mainCame`, which stays true.)
   - Line-up: the nearest `maxFollowers` crooks get `slot` + `joinT` (`joinDelay` 0.1–0.3 s);
     extras are hauled away. `becomeFollower()` → `state: 'follow'`, `plain`, and a `join` dash:
     an eased `joinTime` (0.35 s) slide to its slot, so the line stands before she is out.
@@ -328,10 +355,10 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
     `lineUpHolders()` chains them behind her, away from the hero. The pull-back is multiplied
     by `baseResist + holdResist · holders()`; `dropHolders(r, prog)` drops the last one at each
     `k / (holders0 + 1)` of the reel (+`dropPoints`). `snap()` turns the rest back into
-    followers; `lockUp()` / `mainSlip()` → `endFinale()` (the line runs off, play resumes).
+    followers (the rope snap was kept on purpose, user decision 2026-12-07); `lockUp()` / `mainSlip()` → `endFinale()` (the line runs off; the run ends right after).
   - `drawSpotlight(t)`: a soft pulsing light under her.
 - **Drawing** (`drawLayer`): `drawJail()` (stone box at DHAKA, the last 8 prisoners' faces,
-  bars, 🔒 count, shake), the orbit circle, red sneak lines, `drawYanks()` (spinning arc
+  bars, 🔒 count, shake), the orbit circle, `drawYanks()` (spinning arc
   into the jail), rope / loop / tug meter, the chase line, the hero, and the range ring.
 - **Same-type cap (2026-11-28):** `Game.roomFor(type)` / `countOf` (enemies + warnings) keep at
   most `CONFIG.spawn.maxSameType` (1 since 2026-12-06) of one character on the map in both modes. `spawn()` refuses
@@ -351,18 +378,20 @@ Tunables: `CONFIG.lasso`; rules in `docs/PLAN-lasso.md`. `wave` mirrors `level`.
   with the struggling lean. `drawRopeLine` sags when slack, goes taut with the tug meter and
   vibrates after each tap (`r.twang`); `ropeStroke` draws a two-tone twisted rope with moving
   strands. Look-only values live in `FX` in lasso.js.
-- **Summary**: `{ mode: 'lasso', won, level, locked, lives, reason, time, wave: level }`.
+- **Summary**: `{ mode: 'lasso', won, level, locked, reason, time, wave: level }`; `reason` is
+  `'escaped'` or `''`. Result screen stats: Locked up, Level reached, ফেরাউন: Jailed / Got away,
+  Best score. The lost text is `lOverEscaped`.
   main.js shows `#overTitle` as `lWinTitle` (class `good`) or `lLostTitle` (`bad`); classic
   uses `kRushWin` / `kRushLose`.
 
 ## Rendering order (`render()`)
 India background → Myanmar → sea gradient → Bangladesh fill + red flag disc
 (clipped) → border outline (India border glows mint / pulses red when any enemy is
-within `DANGER`) → Dhaka dot + label → power-ups →
-spawn warnings (`drawWarning`) → fleeing intruders (`drawFleeing`) → enemies (`drawEnemy`: danger ring, tier-1 gold aura, shadow, body/sprite/emoji, frozen
-tint, HP bar if maxHp>1, name tag for tier ≤ 2) → kicks → `drawLayer` (mode extras) →
+within `DANGER`) → Dhaka dot + label →
+spawn warnings (`drawWarning`) → fleeing intruders (`drawFleeing`) → enemies (`drawEnemy`: danger ring, tier-1 gold aura, shadow, body/sprite/emoji,
+HP bar if maxHp>1, name tag for tier ≤ 2 (min 11 px: the names are Bangla)) → kicks → `drawLayer` (mode extras) →
 `drawHint` (first-catch "TAP!" hint) → breach
-marker → particles → floaters → full-screen overlays (freeze tint, flash, leak
+marker → particles → floaters → full-screen overlays (flash, leak
 flash, `drawBossBar` (the bar under the HUD while tier 1 is alive: kicks left in Kick 'Em, time left or reel progress in Catch 'Em), red vignette
 when tier 1 is near the border). Hero kicks (`drawKick`) are drawn right after the enemies. Screen shake translates the
 whole frame. DPR is capped at 2.
@@ -393,12 +422,17 @@ The only map label is Dhaka (`t('map.dhaka')`); the neighbour and sea labels wer
   `icons/og-image.jpg`, rendered by `drawCard` via `node tools/cdp.mjs tools/og-image.mjs`
   (static server on 8765 needed). Re-run it when the art or `cardPromo` text changes, and
   update the absolute URLs (`CONFIG.share.url`, og tags) if the domain changes.
+  They point at `https://game.caughtstudiobangla.com/` (since 2026-12-08).
+- **Hosting:** cPanel/LiteSpeed, uploaded by `tools/deploy.sh`. The document root's `.htaccess`
+  (on the server only) redirects HTTP to HTTPS, sends `Cache-Control: no-cache` for
+  html/js/css/webmanifest (so an update never mixes old and new code) and serves the manifest as
+  `application/manifest+json`. The host caches images and sounds for 7 days.
 
 ## Persistence (`localStorage` keys)
 | Key | Value |
 |---|---|
 | `kto-best-rush` | `{ score, wave }` (Kick 'Em since the Kick Rush rules; the old `kto-best` is left alone and no longer read) |
-| `kto-best-lasso` | `{ score, wave }` (Catch 'Em; `wave` = round) |
+| `kto-best-catch` | `{ score, wave }` (Catch 'Em since the 45 s clock, 2026-12-07; `wave` = level. The old `kto-best-lasso` is left alone and no longer read) |
 | `kto-mode` | last picked mode, `'classic'` / `'lasso'` |
 | `kto-muted` | `'1'` / `'0'` |
 | `kto-hero` | chosen hero id (`farmer`, `studentM`, `studentF`, `common`) |
@@ -407,16 +441,29 @@ All access is wrapped in try/catch (private mode safe).
 
 ## i18n
 `t('a.b', {var})` walks nested keys in the current language, falls back to `en`, then
-to the key. Values can be arrays (e.g. `rules`). Numeric vars are formatted with `fmt`,
-which converts digits to Bangla in `bn`. `applyLang()` in main.js re-renders every
+to the key. Values can be arrays (e.g. `rules`). Numeric vars are formatted with `fmt`
+(plain digits; the `bn` table and Bangla digits were removed 2026-11-28). `applyLang()` in main.js re-renders every
 `[data-i18n]` element (via `innerHTML`, so strings may contain markup) plus the
 generated how-to tables and game-over stats.
+
+There is only the `en` table now. The UI text is English, but the characters' display names
+(`char.*`) are Bangla nicknames since 2026-12-07; Hasina's (`ফেরাউন`) is the constant `BOSS`
+at the top of `js/i18n.js`, used inside sentences through template strings. Ids in the code
+keep the old names. The how-to rules are 3 short lines per mode (`lRules`, `kRules`).
+
+## Menu (start screen)
+`index.html` `#menu` (2026-12-07): `.menuTop` (studio line + logo), `.menuMid` (the question +
+`.modes`: two cards side by side, each a hero image, the mode name and one line from
+`playLassoSub` / `playSub`), `.menuBot` (`.menuRow` pills How to play / Install, best line,
+disclaimer). `#menu` has a flag-coloured backdrop (green gradient with a red glow). On screens
+≤ 560 px wide there is no boxed panel: the three parts fill the screen over that backdrop. Styles: the menu block at the
+end of `css/style.css`. The `tagline` string is only used on the `#quick` screen now.
 
 ## PWA
 - `sw.js`: precaches `ASSETS` on install under cache name `VERSION`, deletes other
   caches on activate, serves same-origin GETs stale-while-revalidate.
 - **Instant updates (2026-11-19):** install fetches with `cache: 'reload'` and the background
-  refresh with `cache: 'no-cache'` (GitHub Pages lets browsers keep files ~10 min, which could
+  refresh with `cache: 'no-cache'` (a static host may let browsers keep files for minutes; GitHub Pages, the host until 2026-12-07, did ~10 min, which could
   otherwise put old files into a new version's cache). `skipWaiting` + `clients.claim`; when the
   new version replaced an older one, `activate` reloads open windows (`client.navigate`; this also
   reaches pages still running old code). `main.js` registers with `updateViaCache: 'none'`, calls

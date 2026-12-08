@@ -4,15 +4,19 @@ Start here if you are an AI agent (or a new developer) picking up this project.
 Read this file fully, then `docs/ARCHITECTURE.md` before changing engine code.
 
 ## What this is
-A satirical, **English-only** (Bangla was removed 2026-11-28) browser game, shipped as a
-static PWA. Two modes: **Catch 'Em** (primary; internal id `lasso`, formerly "Rope 'Em!") and
+A satirical browser game, shipped as a static PWA. The **UI text is English only** (the Bangla
+translation was removed 2026-11-28), but since 2026-12-07 every character's **display name is a
+Bangla nickname** (`char.*` in `js/i18n.js`; Hasina is shown as `ফেরাউন`, const `BOSS`). The
+ids in the code and these docs keep the old names (`hasina`, `quader`, …). Two modes: **Catch 'Em** (primary; internal id `lasso`, formerly "Rope 'Em!") and
 **Kick 'Em** (the original tap-defense; internal id `classic`, formerly "Keep Them Out"). The
 game is named **No Entry!** (logo: `icons/logo.webp`). A simplified map of Bangladesh is in the centre of the screen; intruders
 spawn on the India side of the border and walk toward Dhaka. The player taps them
 before they cross. **Kick 'Em** ("Kick Rush" rules since 2026-12-05): 45 seconds of crooks
-(score = crooks kicked out), then Hasina comes with everyone who got in as her gang; kick her
-back to win. **Catch 'Em**: rope crooks into the jail, 3 sneak-ins end the run; after 12
-lockups Hasina arrives with all crooks lined up behind her, and jailing her wins.
+(score = crooks kicked out), then Hasina's hole opens at once with no announcement, and the
+crooks still on the map (max 8) run in behind her as her gang; kick her back to win.
+**Catch 'Em** (rules since 2026-12-07): 45 seconds of roping crooks into the jail, then Hasina
+comes once with everyone on the map lined up behind her; jail her within 30 s to win, or she
+gets away and the run is lost. There are no power-ups, sneak-ins or lives any more.
 The menu says "Caught Studio Bangla presents" (the user's studio; logo `icons/studio-logo.webp`).
 
 - Player-facing overview, game rules, point tables: `README.md`
@@ -23,9 +27,11 @@ The menu says "Caught Studio Bangla presents" (the user's studio; logo `icons/st
 ## Tech stack (deliberately tiny)
 - Vanilla JS ES modules, HTML, CSS. **No build step, no dependencies, no npm.**
 - Rendering: a single full-screen `<canvas>` with 2D context. UI screens are HTML overlays.
-- Audio: synthesized with WebAudio (`js/audio.js`), no audio files.
+- Audio: WebAudio (`js/audio.js`): files from `assets/sfx/` when present, synthesized fallback otherwise.
 - Offline/installable: `sw.js` (stale-while-revalidate cache) + `manifest.webmanifest`.
-- Hosting: GitHub Pages via `.github/workflows/pages.yml` (deploys on push to `main`).
+- Hosting: **https://game.caughtstudiobangla.com/** (the user's own cPanel hosting, since
+  2026-12-08). Deploy with `tools/deploy.sh` (see "Repo / git state"). GitHub Pages was removed
+  2026-12-07; GitHub is only the code repository now.
 
 ## Run / check
 ```bash
@@ -37,28 +43,30 @@ There is no test suite. Quick syntax check of every module:
 for f in js/*.js sw.js; do node --check "$f"; done
 ```
 In the browser console, `window.__game` is the live `Game` instance (e.g.
-`__game.clock = 3` → Hasina's finale in 3 s, `__game.gang = ['nazmul', 'quader']` before
-that gives her a gang, `__game.spawn('nazmul')`).
-`__game` is the game of the active mode; in Catch 'Em mode try `__game.locked = 12`
-(Hasina gets scheduled; `__game.mainAt = 0.1` brings her now), `__game.startSneak()`,
-`__game.lives = 1`, `__game.mainT = 29`.
+`__game.spawn('nazmul')`). `__game` is the game of the active mode. In both modes
+`__game.clock = 3` brings Hasina in 3 s (in Kick 'Em her gang is whoever is on the map at that
+moment). In Catch 'Em, once she is on the map, `__game.mainT = 29` makes her get away in 1 s
+(= the run is lost).
 If the Chrome extension isn't available, a headless Chromium from the Playwright cache
 (`~/.cache/ms-playwright/chromium_headless_shell-*`) driven over CDP with Node's built-in
 `WebSocket` works for screenshots and `Runtime.evaluate` checks (no npm install needed).
 Port 8080 is often already taken on the user's machine; use another (e.g. 8765).
 Tip: when testing with a service worker active, hard-reload or use DevTools →
 Application → "Update on reload", otherwise you may see the cached old version.
+Bangla names in screenshots: this machine has no Bangla font for headless Chromium (the names
+come out as boxes). Set `FONTCONFIG_FILE` to a `fonts.conf` that adds a folder holding a copy
+of `/mnt/c/Windows/Fonts/Nirmala.ttc` before running `tools/cdp.mjs`.
 
 ## File map
 | File | Role |
 |---|---|
-| `index.html` | All screens (menu, how-to, pause, game over), HUD. Static text uses `data-i18n="key"`. The menu has CSS-only motion (`#motes`, `.waves`, bobbing logo; styles at the end of `css/style.css`) |
+| `index.html` | All screens (menu, how-to, pause, game over), HUD (SCORE, TIME in both modes; GOT IN in Kick 'Em; JAILED + combo in Catch 'Em). Static text uses `data-i18n="key"`. The menu (`#menu`, phone-first since 2026-12-07): `.menuTop` (studio line, logo), `.menuMid` (question + `.modes`: the two mode cards side by side, hero image + name + one line), `.menuBot` (How to play / Install pills, best line, disclaimer); no boxed panel on screens ≤560 px, flag-coloured backdrop; CSS-only motion (`#motes`, `.waves`, bobbing logo). Styles: the menu block at the end of `css/style.css` |
 | `css/style.css` | Styling, responsive, safe-area insets |
 | `js/main.js` | UI glue: screen switching, HUD updates, high score (`localStorage`), game-over/share buttons, `?c=`/`?play=` links (`#quick` screen), keyboard, PWA install, SW registration, renders how-to tables from data |
-| `js/game.js` | `Game` class = engine + Kick 'Em rules (`CONFIG.rush`: rush clock, gang, Hasina finale): spawning, movement, input, scoring, rendering, main loop |
-| `js/lasso.js` | `LassoGame extends Game`: the "Catch 'Em" mode (lurkers outside BD, hero orbit + chase, rope, jail, sneak-ins, Hasina finale: line-up + tug of war = win). Tunables `CONFIG.lasso` (+ `.finale`); design `docs/PLAN-lasso.md`, `docs/PLAN-v4.md` §5 |
-| `js/config.js` | **`CONFIG`: every global tunable** (layout, spawn, waves, scoring, input, combat, power-ups, kick, sprites, audio, fun, lasso, rush, share) with units |
-| `js/data/enemies.js` | **Roster + per-character balance**: `TIERS`, `CHARACTERS` (stats, behaviours, `sprites`, `sound`), `POWERUPS`, `MAIN_ID`, `isMainWave` |
+| `js/game.js` | `Game` class = engine + Kick 'Em rules (`CONFIG.rush`: 45 s clock, then Hasina at once with the crooks still on the map as her gang): spawning, movement, input, scoring, rendering, main loop |
+| `js/lasso.js` | `LassoGame extends Game`: the "Catch 'Em" mode (lurkers outside BD, hero orbit + chase, rope, jail, 45 s clock `rushTime` → Hasina finale: line-up + tug of war; jailed = win, not jailed in `mainStay` 30 s = lost). No sneak-ins, lives or power-ups. Tunables `CONFIG.lasso` (+ `.finale`); design history `docs/PLAN-lasso.md`, `docs/PLAN-v4.md` §5 (both older than the 2026-12-07 rules) |
+| `js/config.js` | **`CONFIG`: every global tunable** (layout, spawn, waves, scoring, input, combat, kick, sprites, audio, fun, lasso, rush, share) with units |
+| `js/data/enemies.js` | **Roster + per-character balance**: `TIERS`, `CHARACTERS` (stats, behaviours, `sprites`, `sound`, `clips`), `MAIN_ID` (power-ups were removed 2026-12-07) |
 | `js/data/heroes.js` | `HEROES`: the 4 self characters (sprites/sound; gameplay use comes in plan phase D) |
 | `js/data/sounds.js` | `SOUNDS`: sound id → optional `file` + `synth` fallback + volume |
 | `js/assets.js` | `preloadImages(onLoad)`, `getSprite(def, pose)` (null → draw emoji); only loads manifest files |
@@ -72,19 +80,21 @@ Application → "Update on reload", otherwise you may see the cached old version
 | `tools/build-frames.mjs` | Art v3: Flow clips/sheets in `art-src/enemies/<id>/` (green) and `art-src/heroes/<id>/` (magenta) → `assets/<kind>/<id>/<anim>-strip.webp` animation strips + 384 px PNG stills. `URL=about:blank node tools/cdp.mjs tools/build-frames.mjs` (env `ONLY=ids`), then `node tools/build-assets.mjs` |
 | `tools/build-logo.mjs` | Logo + app icons from `art-src/logo/logo_c.jpg` (magenta keyed) → `icons/logo.webp`, `icons/icon-*.png`, `apple-touch-icon.png`: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs` |
 | `tools/gen-sfx.mjs`, `tools/sfx/list.mjs` | Sound generation with ElevenLabs (key in git-ignored `.env`): list → `art-src/sfx/` raw → `assets/sfx/<out>.mp3`. Files in `assets/sfx/react/` form the random crook-reaction pool (`playReact`). Then `node tools/build-assets.mjs` |
+| `tools/deploy.sh` | Uploads the tracked runtime files to the live site (`game.caughtstudiobangla.com`) by tar over SSH; see "Repo / git state" |
 | `tools/og-image.mjs` | Renders `icons/og-image.jpg` (link preview) with `drawCard`: `node tools/cdp.mjs tools/og-image.mjs` |
 | `js/perks.js` | `BASE_MODS`: per-run modifiers copied to `game.mods` (the upgrade screen was removed 2026-11-12) |
 | `js/map.js` | Projection, projected map shapes (`BD`, `INDIA_EDGES`, neighbours, islands), labels, geometry helpers. Built from `js/data/map-bd.js` |
 | `js/data/map-bd.js` | **Generated** map data (Natural Earth 10m). Don't edit; run `tools/build-map.mjs` |
 | `tools/build-map.mjs` | Node script: Natural Earth GeoJSON → `js/data/map-bd.js` (+ optional preview SVG). See `tools/README.md` |
-| `js/i18n.js` | All UI strings (`en` only), `t(key, vars)`, `fmt(n)` |
-| `js/audio.js` | `sfx.*` sound effects, mute state |
+| `js/i18n.js` | All UI strings (`en` only), `t(key, vars)`, `fmt(n)`. `char.*` = the Bangla nicknames shown in the game; `BOSS` = Hasina's, used inside sentences. How-to rules: `lRules`, `kRules` (3 short lines each) |
+| `js/audio.js` | `sfx.*` sound effects, mute state, Hasina's voice: `playTaunt` (3 lines, once each), `playFinalLine` (her last line, then the ending sound), `resetTaunts`, `hushTaunts` |
 | `sw.js` | Service worker; `VERSION` + `ASSETS` list |
 
 ## Conventions & rules (follow these)
 1. **Keep it build-free.** Don't introduce bundlers, frameworks or npm deps unless the
-   user explicitly asks. All paths stay relative (site runs under `/hasina-game/`).
-2. **Every user-visible string goes in `js/i18n.js`** (English only; one `en` table). Use
+   user explicitly asks. All paths stay relative (the site must work in a sub-folder as well as at a domain root).
+2. **Every user-visible string goes in `js/i18n.js`** (English only, except the character
+   names, which are Bangla nicknames; one `en` table). Use
    `t('key')` in JS or `data-i18n="key"` in HTML. Numbers shown to players go through
    `fmt()` (or pass numbers as `t()` vars, which are auto-formatted).
 3. **Balance lives in data, not code.** Character stats → `js/data/enemies.js`. Global
@@ -93,7 +103,7 @@ Application → "Update on reload", otherwise you may see the cached old version
    `js/perks.js` (read via `game.mods.*`, never a constant). Kick 'Em numbers → `CONFIG.rush`.
 4. **New character** = add entry in `CHARACTERS` + `char.<id>` and `trait.<id>` in
    `js/i18n.js`. The how-to roster table and the mix of both modes pick it up automatically.
-   Keep it simple: the user wants a fun game for all ages (2 power-ups, no upgrade screens).
+   Keep it simple: the user wants a fun game for all ages (no power-ups, no upgrade screens).
 5. **Assets**: paths are by convention (`assets/enemies/<id>/<pose>.png`,
    `assets/sfx/enemies/<id>.mp3`, …; see `docs/prompts/`). Drop files in, then run
    `node tools/build-assets.mjs`; only manifest-listed files are requested, everything else
@@ -151,13 +161,24 @@ project, update the docs **in the same change**:
 
 ## Repo / git state
 - Remote: `https://github.com/mrashidbd/hasina-game.git`
-- Branches: `main` (live; pushes deploy via the Pages workflow), `v2` (v2 work branch,
-  merged into `main` 2026-11-09), `lasso` (Catch 'Em mode + simplification + 3D art; merged into `main` and live
-  since 2026-11-12) and `claude/modest-bohr-vzpqz0` (original branch, stale).
+- Branches: `main` (the current build; pushes no longer deploy anything), `v2` (v2 work branch,
+  merged into `main` 2026-11-09), `lasso` (Catch 'Em mode + simplification + 3D art; merged into `main`
+  2026-11-12) and `claude/modest-bohr-vzpqz0` (original branch, stale).
   The GitHub *default* branch is still `claude/modest-bohr-vzpqz0`.
-- **Live site: https://mrashidbd.github.io/hasina-game/** — every push to `main` deploys
-  (GitHub Pages, source: GitHub Actions; the `github-pages` environment allows `main` only).
-  Work on a branch and merge to `main` when the user wants it live.
+- **Live site: https://game.caughtstudiobangla.com/** (since 2026-12-08). The user's
+  own cPanel hosting, document root `~/game.caughtstudiobangla.com`. This repo is **public**:
+  keep the server name, account and SSH details out of it (they are in Claude's memory file
+  `hosting-own-subdomain.md` and in `git config deploy.host`, the local SSH alias). The account
+  holds the user's other sites too: touch nothing outside the game's folder.
+  **"Go live" = `tools/deploy.sh`** (tar over SSH of the tracked runtime files only: `index.html`,
+  `css/`, `js/`, `assets/`, `icons/`, `sw.js`, manifest; no rsync on the server), then check the
+  site, then commit and push `main` so GitHub matches what is live. A push alone deploys nothing.
+  The folder's `.htaccess` on the server (not in the repo; the top block is cPanel's) has the
+  game's rules: HTTP → HTTPS, `Cache-Control: no-cache` for html/js/css/webmanifest, manifest
+  MIME type. Images and sounds are cached 7 days by the host, so a changed image or sound needs a
+  new file name (or players wait a week).
+  GitHub Pages is gone (site deleted, workflow disabled, `.github/workflows/pages.yml` deleted).
+  `CONFIG.share.url` and the `og:*` tags in `index.html` hold the new address.
 - Push as the `mrashidbd` GitHub account (`gh auth switch`); the other local account
   `zuviarbd` has no write access.
 - Content note: this is a political satire / fan game. Character names other than the

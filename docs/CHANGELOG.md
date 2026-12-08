@@ -3,6 +3,68 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-08 — Live on game.caughtstudiobangla.com
+The user gave the new home: the subdomain `game.caughtstudiobangla.com` on their cPanel hosting.
+- The kto-v25 build (everything in the 2026-12-07 entry) was uploaded and is live at
+  https://game.caughtstudiobangla.com/. Checked there in headless Chromium (muted): menu, service
+  worker, both modes start, a Catch 'Em run spawns crooks, no failed requests or page errors.
+- `CONFIG.share.url` and the `og:url` / `og:image` / `twitter:image` tags now hold the new
+  address; `icons/og-image.jpg` rebuilt (it prints the address).
+- New `tools/deploy.sh`: tar over SSH of the tracked runtime files only (the server has no rsync);
+  the SSH host comes from `git config deploy.host`, not from the repo (it is public).
+- On the server, added to the folder's `.htaccess`: HTTP → HTTPS, `no-cache` for
+  html/js/css/webmanifest (the host's default was 7 days for CSS), manifest MIME type. Backup of
+  the old file: `~/.htaccess.game.bak` on the server.
+- Not checked: a real phone, PWA install from the new address, the Facebook / WhatsApp preview.
+
+## 2026-12-07 — 45 s clock in Catch 'Em, no power-ups or sneak-ins, sudden Hasina in Kick 'Em, voice lines once, Bangla nicknames, new start screen, GitHub Pages removed; SW kto-v25
+User requests after playing: make both modes simpler and more alike, and move off GitHub Pages.
+- **Catch 'Em** (`js/lasso.js`): a 45-second clock (`CONFIG.lasso.rushTime`, `game.clock`). At 0
+  `startFinale()` runs and sets `mainCame`: Hasina comes once, and from then on there are no
+  spawns, summons, splitter children or level-ups. Jail her to win; if she is not jailed in
+  `mainStay` (30 s, not counting time on the rope) → `mainSlip()` → `gameOver('escaped')`, the
+  run is lost ("SHE GOT AWAY!"). The rope snap stays (user decision).
+- **Removed from Catch 'Em**: sneak-ins and lives (`startSneak`, `sneakedIn`, state `'sneak'`,
+  `CONFIG.lasso.sneak*`, `gotInRadius`, the red lines), Hasina "after 12 lockups" (`mainAt`,
+  `mainAfterLocked`, `mainDelay`, `mainCooldown`) and `winBonusPerLife` (a win is her 1000 × combo).
+- **Power-ups removed from the whole game** (freeze, shield): `POWERUPS`, `CONFIG.powerups`,
+  `powerupTapRadiusPx`, `collect` / `dropPowerup` / `powerupKinds`, `freezeT`, `shield`,
+  `mods.freezeTime` / `dropBonus`, the HUD shield, the how-to table and their strings.
+- **HUD**: TIME shows in both modes. Catch 'Em: SCORE, TIME, JAILED, combo; the LEVEL and LIVES
+  stats are gone (levels still exist and the level-up banner still shows).
+- **HUD on phones** (`css/style.css`, ≤480 px): the stats never shrink, and the combo text sits
+  right under the HUD row on the right, so a long score no longer runs into the time.
+- **Best score** of Catch 'Em is saved as `kto-best-catch`; the old `kto-best-lasso` is left
+  alone and not read (the rules changed). Result screen: Locked up, Level reached,
+  ফেরাউন: Jailed / Got away, Best score; `summary()` has no `lives`, `reason` is `'escaped'` or `''`.
+- **Kick 'Em** (`js/game.js`): no "HASINA IS COMING!" banner and no pause; the `'gather'` act and
+  `CONFIG.rush.gatherTime` are gone. At 0:00 her hole opens at once. Her gang is the crooks
+  still on the map at that moment (max `gangMax` 8; any more run off, not scored and not
+  "got in"): the same enemy objects move to `game.followers` (`plain`) and run
+  (`CONFIG.rush.followSpeed`, 3 map units/s) to their places behind her hole
+  (`placeFollowers` sets a goal, `updateFollowers` moves them; `spawnFollowers` removed).
+  Crooks that got in during the 45 s are only counted. `summary().gang` feeds the lose hint.
+- **Hasina's voice** (`js/audio.js`, both modes): `playTaunt` says her 3 lines once each, in
+  order, then she is quiet (`resetTaunts()` per run). `playFinalLine` plays her 4th line when
+  she is kicked out or lands in the jail, and the `win` sound `CONFIG.audio.endDelay` (0.3 s)
+  after the line is over; the result screen waits for it. In Catch 'Em the line now comes from
+  inside the jail, not when the rope is pulled in.
+- **Names**: every character is shown under a Bangla nickname (`char.*` in `js/i18n.js`; Hasina =
+  `ফেরাউন`, const `BOSS`). Ids in the code are unchanged; the rest of the UI stays English.
+  Name labels on the canvas are a bit bigger (min 11 px). Mapping table: README "Character tiers".
+- **How-to**: 3 short rule lines per mode (`lRules`, `kRules`), shorter tier notes, no power-up section.
+- **Start screen** redesigned for phones: `.menuTop` (studio line, logo), `.menuMid` (question +
+  two mode cards side by side with a hero image and one line each), `.menuBot` (How to play /
+  Install pills, best line, disclaimer). No boxed panel on screens ≤560 px; flag-coloured
+  backdrop. The tagline is off the menu (still on the quick-play screen).
+- **Hosting**: GitHub Pages removed at the user's request (site deleted, workflow disabled on
+  GitHub, `.github/workflows/pages.yml` deleted). https://mrashidbd.github.io/hasina-game/ no
+  longer works. The game will go to a subdomain on the user's own hosting.
+- Docs brought in line: README, ARCHITECTURE, TODO, CLAUDE.md.
+- **Open**: not tested on a real phone (the 45 s clock and level pace are untuned).
+  `CONFIG.share.url` and the og/twitter tags still carry the old github.io address until the
+  new one is known. Nothing was committed or pushed at the time of writing; there is no live site.
+
 ## 2026-12-06 — No spawns in the Tripura pocket; SW kto-v24
 User marked the pocket east of Dhaka (Tripura, between the Comilla and Sylhet borders) on a
 screenshot: crooks popping up there are on top of the jail from the start.

@@ -16,18 +16,18 @@
   <!-- Link previews (Facebook / WhatsApp / X). og:image must be an absolute URL.
        Rebuild the image with: node tools/cdp.mjs tools/og-image.mjs -->
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://mrashidbd.github.io/hasina-game/">
+  <meta property="og:url" content="https://game.caughtstudiobangla.com/">
   <meta property="og:site_name" content="No Entry!">
   <meta property="og:title" content="No Entry!">
   <meta property="og:description" content="They keep saying they're coming back. Catch 'em or kick 'em: your call. Play free and share your score!">
-  <meta property="og:image" content="https://mrashidbd.github.io/hasina-game/icons/og-image.jpg">
+  <meta property="og:image" content="https://game.caughtstudiobangla.com/icons/og-image.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A farmer kicks Hasina back out of Bangladesh">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://mrashidbd.github.io/hasina-game/icons/og-image.jpg">
+  <meta name="twitter:image" content="https://game.caughtstudiobangla.com/icons/og-image.jpg">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -36,12 +36,10 @@
   <!-- HUD -->
   <header id="hud" class="hidden">
     <div class="stat"><small data-i18n="hudScore">SCORE</small><b id="score">0</b></div>
-    <div class="stat classicOnly"><small data-i18n="hudTime">TIME</small><b id="time">45</b></div>
+    <div class="stat"><small data-i18n="hudTime">TIME</small><b id="time">45</b></div>
     <div class="stat classicOnly"><small data-i18n="hudGotIn">GOT IN</small><b id="gotIn">0</b></div>
-    <div class="stat lassoOnly"><small id="waveLbl" data-i18n="hudWave">WAVE</small><b id="wave">1</b></div>
     <div class="stat lassoOnly"><small data-i18n="hudLocked">JAILED</small><b id="locked">0</b></div>
-    <div class="stat lassoOnly"><small data-i18n="hudLives">LIVES</small><b id="lives">❤️❤️❤️</b></div>
-    <div class="mid lassoOnly"><span id="combo"></span><i id="comboBar"></i><span id="shield"></span></div>
+    <div class="mid lassoOnly"><span id="combo"></span><i id="comboBar"></i></div>
     <button id="dirBtn" class="icon lassoOnly" aria-label="Reverse direction">⇄</button>
     <button id="muteBtn" class="icon" aria-label="Toggle sound">🔊</button>
     <button id="pauseBtn" class="icon" aria-label="Pause">⏸</button>
@@ -58,18 +56,28 @@
       <path class="w2" d="M0 75 Q150 35 300 75 T600 75 T900 75 T1200 75 T1500 75 T1800 75 T2100 75 T2400 75 V120 H0 Z"/>
     </svg>
     <div class="panel">
-      <p class="presents"><img src="icons/studio-logo.webp" alt="" width="320" height="263"><span data-i18n="presents">Caught Studio Bangla presents</span></p>
-      <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
-      <h1 class="sr" data-i18n="title">No Entry!</h1>
-      <p class="tag" data-i18n="tagline"></p>
-      <h2 class="ask" data-i18n="menuAsk">How you wanna deal with the Awami goons?!</h2>
-      <button id="playLassoBtn" class="primary big"><img class="btnIcon" src="assets/heroes/farmer/throw.png" alt=""><span data-i18n="playLasso">CATCH 'EM</span></button>
-      <button id="playBtn" class="second big"><img class="btnIcon kick" src="assets/heroes/studentF/kick.png" alt=""><span data-i18n="play">KICK 'EM</span></button>
-      <button id="howBtn" data-i18n="how">How to play &amp; points</button>
-      <button id="installBtn" class="hidden" data-i18n="install">📲 Install app</button>
-      <p id="iosHint" class="hint hidden" data-i18n="iosHint"></p>
-      <p id="bestLine" class="best"></p>
-      <p class="hint" data-i18n="disclaimer"></p>
+      <div class="menuTop">
+        <p class="presents"><img src="icons/studio-logo.webp" alt="" width="320" height="263"><span data-i18n="presents">Caught Studio Bangla presents</span></p>
+        <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
+        <h1 class="sr" data-i18n="title">No Entry!</h1>
+      </div>
+      <div class="menuMid">
+        <h2 class="ask" data-i18n="menuAsk">How you wanna deal with the Awami goons?!</h2>
+        <!-- the two modes side by side: a hero on top, the name and one line of what you do -->
+        <div class="modes">
+          <button id="playLassoBtn" class="primary big"><img class="btnIcon" src="assets/heroes/farmer/throw.png" alt=""><span data-i18n="playLasso">CATCH 'EM</span><small data-i18n="playLassoSub">Rope them into jail</small></button>
+          <button id="playBtn" class="second big"><img class="btnIcon kick" src="assets/heroes/studentF/kick.png" alt=""><span data-i18n="play">KICK 'EM</span><small data-i18n="playSub">Kick them back out</small></button>
+        </div>
+      </div>
+      <div class="menuBot">
+        <div class="menuRow">
+          <button id="howBtn" data-i18n="how">How to play</button>
+          <button id="installBtn" class="hidden" data-i18n="install">📲 Install app</button>
+        </div>
+        <p id="iosHint" class="hint hidden" data-i18n="iosHint"></p>
+        <p id="bestLine" class="best"></p>
+        <p class="hint" data-i18n="disclaimer"></p>
+      </div>
     </div>
   </section>
 
@@ -100,8 +108,6 @@
       <h2 data-i18n="howTitle">How to play</h2>
       <h3 data-i18n="lHowTitle">Catch 'Em</h3>
       <ul class="rules" id="lRules"></ul>
-      <h3><span data-i18n="powerups">Power-ups</span> <small data-i18n="tapCollect">(tap to collect)</small></h3>
-      <div id="powers" class="table"></div>
       <h3 data-i18n="kHowTitle">Kick 'Em</h3>
       <ul class="rules" id="rules"></ul>
       <h3 data-i18n="intruders">Intruders</h3>

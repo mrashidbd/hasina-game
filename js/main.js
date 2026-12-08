@@ -1,6 +1,6 @@
 import { Game } from './game.js';
 import { LassoGame } from './lasso.js';
-import { CHARACTERS, POWERUPS } from './data/enemies.js';
+import { CHARACTERS } from './data/enemies.js';
 import { HEROES } from './data/heroes.js';
 import { unlockAudio, isMuted, setMuted, play as playSound, playMusic, stopMusic } from './audio.js';
 import { t, fmt, getLang } from './i18n.js';
@@ -38,26 +38,21 @@ document.addEventListener('click', (e) => {
 
 // ----- HUD
 const hud = {
-  locked: $('locked'), lives: $('lives'), score: $('score'), wave: $('wave'), combo: $('combo'),
-  comboBar: $('comboBar'), shield: $('shield'), time: $('time'), gotIn: $('gotIn'),
+  locked: $('locked'), score: $('score'), combo: $('combo'),
+  comboBar: $('comboBar'), time: $('time'), gotIn: $('gotIn'),
 };
 const lastHud = {};
 function setText(el, key, v) { if (lastHud[key] !== v) { lastHud[key] = v; el.textContent = v; } }
 function onHud(g) {
   setText(hud.score, 'score', fmt(g.score));
-  setText(hud.wave, 'wave', fmt(g.wave));
   const m = g.combo > 1 ? t('comboHud', { n: g.combo, m: g.multiplier() }) : '';
   setText(hud.combo, 'combo', m);
   const left = `${Math.round(g.comboLeft() * 100)}%`;
   if (lastHud.comboBar !== left) { lastHud.comboBar = left; hud.comboBar.style.width = left; }
-  setText(hud.shield, 'shield', '🛡️'.repeat(g.shield));
+  // both modes: the clock before Hasina comes (0 from then on)
+  setText(hud.time, 'time', fmt(Math.max(0, Math.ceil(g.clock))));
   if (g instanceof LassoGame) setText(hud.locked, 'locked', fmt(g.locked));
-  else {
-    // Kick 'Em (Kick Rush): the act-1 clock (0 once the finale starts) and the "got in" count
-    setText(hud.time, 'time', fmt(g.act === 'rush' ? Math.max(0, Math.ceil(g.clock)) : 0));
-    setText(hud.gotIn, 'gotIn', fmt(g.gotIn));
-  }
-  setText(hud.lives, 'lives', '❤️'.repeat(Math.max(0, g.lives)) + '🖤'.repeat(g.maxLives - Math.max(0, g.lives)));
+  else setText(hud.gotIn, 'gotIn', fmt(g.gotIn));
   if (g.mode === 'playing') {
     playMusic(g.enemies.some((e) => e.def.tier === 1) ? 'boss' : 'game');
   }
@@ -76,8 +71,9 @@ function onBanner(title, sub) {
 }
 
 /** Save a run's score if it beats the stored best. Returns [isRecord, previousBest]. */
-// 'kto-best' holds the old wave-based Kick 'Em scores, not comparable with Kick Rush.
-const bestKey = (m) => (m === 'lasso' ? 'kto-best-lasso' : 'kto-best-rush');
+// 'kto-best' (wave-based Kick 'Em) and 'kto-best-lasso' (Catch 'Em with lives, no clock) hold
+// scores of older rules that can't be compared with today's 45-second runs.
+const bestKey = (m) => (m === 'lasso' ? 'kto-best-catch' : 'kto-best-rush');
 function saveBest(score, wave) {
   const best = store.get(bestKey(mode), { score: 0, wave: 0 });
   const isRecord = score > best.score;
@@ -142,17 +138,17 @@ function renderOver() {
     title.textContent = s.won ? t('lWinTitle') : t('lLostTitle');
     title.classList.add(s.won ? 'good' : 'bad');
     $('overRank').classList.add('hidden'); // no titles after a run (user, 2026-12-06)
-    $('overReason').textContent = s.won ? t('lWinReason', { time: s.time }) : t('lOverSneak');
+    $('overReason').textContent = s.won ? t('lWinReason') : t('lOverEscaped');
     $('overStats').innerHTML = [
       ['sLocked', fmt(s.locked)], ['sLevel', fmt(s.level)],
-      ['sLives', '❤️'.repeat(s.lives) || fmt(0)], ['sBest', fmt(lastBest)],
+      ['sHasina', t(s.won ? 'sHasinaJailed' : 'sHasinaAway')], ['sBest', fmt(lastBest)],
     ].map(([k, v]) => `<div><span>${t(k)}</span><b>${v}</b></div>`).join('');
   } else {
     // Kick 'Em "Kick Rush": the run ended with Hasina kicked out (win) or in (loss)
     title.textContent = s.won ? t('kRushWin') : t('kRushLose');
     title.classList.add(s.won ? 'good' : 'bad');
     // the hint line: what to go for next time
-    $('overReason').textContent = !s.won ? (s.gotIn ? t('kLoseGang', { n: s.gotIn }) : t('kLoseSolo'))
+    $('overReason').textContent = !s.won ? (s.gang ? t('kLoseGang', { n: s.gang }) : t('kLoseSolo'))
       : s.nextStar ? t('kNextStar', { n: s.nextStar }) : t('kAllStars');
     // the pill shows the stars only: earned ⭐, missed ☆
     const stars = '⭐'.repeat(s.stars ?? 0) + '☆'.repeat(Math.max(0, 3 - (s.stars ?? 0)));
@@ -191,14 +187,12 @@ function setMode(m) {
   mode = m;
   store.set('kto-mode', m);
   document.body.dataset.mode = m;
-  $('waveLbl').dataset.i18n = m === 'lasso' ? 'hudLevel' : 'hudWave';
-  $('waveLbl').textContent = t($('waveLbl').dataset.i18n);
   for (const k of Object.keys(lastHud)) delete lastHud[k];
 }
 
 function updateBest() {
-  const best = store.get('kto-best-rush', { score: 0 });
-  const bestL = store.get('kto-best-lasso', { score: 0, wave: 0 });
+  const best = store.get(bestKey('classic'), { score: 0 });
+  const bestL = store.get(bestKey('lasso'), { score: 0, wave: 0 });
   const lines = [];
   if (best.score) lines.push(t('best', { score: best.score }));
   if (bestL.score) lines.push(t('bestLasso', { score: bestL.score, wave: bestL.wave }));
@@ -364,9 +358,6 @@ function applyLang() {
     }).join('');
     return `<div class="tier t${tier}"><div class="tierHead"><span>${t(`tier${tier}`)}</span><em>${note}</em></div>${rows}</div>`;
   }).join('');
-  $('powers').innerHTML = Object.entries(POWERUPS).map(([k, p]) => `
-    <div class="row"><span class="face">${p.emoji}</span>
-    <span class="nm">${t(`puName.${k}`)}<small>${t(`puDesc.${k}`)}</small></span></div>`).join('');
   for (const k of Object.keys(lastHud)) delete lastHud[k];
   updateBest();
   renderOver();

@@ -103,8 +103,3 @@ export const CHARACTERS = {
 };
 
 export const MAIN_ID = 'hasina';
-
-export const POWERUPS = {
-  freeze: { emoji: '❄️', color: '#6fd3ff' },
-  shield: { emoji: '🛡️', color: '#7cffb2' },
-};
