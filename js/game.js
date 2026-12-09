@@ -4,13 +4,16 @@ import {
 import {
   CHARACTERS, MAIN_ID,
 } from './data/enemies.js';
-import { HEROES } from './data/heroes.js';
+import { HEROES, POLICE } from './data/heroes.js';
+import { SOUNDS } from './data/sounds.js';
 import { BASE_MODS } from './perks.js';
 import { sfx, play, playReact, playTaunt, resetTaunts, playFinalLine } from './audio.js';
 import { t as tr, fmt } from './i18n.js';
 import { CONFIG } from './config.js';
-import { getSprite, getFrame, getFrameAt, hasPose, hasAnim } from './assets.js';
+import { getSprite, getFrame, getFrameAt, hasPose, hasAnim, hasAsset } from './assets.js';
 
+// Canvas text: Bangla names in Baloo Da 2, Latin in its display cut (both @font-face in css/style.css).
+export const UI_FONT = '"NE Bangla", "NE Display", system-ui, sans-serif';
 export const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
 export const rand = (a, b) => a + Math.random() * (b - a);
@@ -54,6 +57,24 @@ const HOLE_FX = {
   crownPx: 18, // her 👑 bobs this far above the hole
   popS: 0.2, // s, unannounced holes (packs/summons) pop open this fast
 };
+
+// Rendering-only jail values (the jail at Dhaka, drawn the same in both modes).
+const JAIL_FX = {
+  jailShake: 0.2, // s, the jail rattles after a delivery
+  jailShakePx: 2.5, // px, jail rattle amplitude
+  jailPop: 0.35, // s, the jail's counter pops after a delivery
+};
+
+/** Rounded-rect path (ctx.roundRect is not universal). */
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
 
 export class Game {
   constructor(canvas, hooks = {}) {
@@ -108,6 +129,14 @@ export class Game {
     this.gotIn = 0;
     this.gang = []; // types of the crooks still on the map when Hasina came (her gang)
     this.followers = null; // those crooks, lined up behind Hasina (act 2 only)
+    // The jail at Dhaka (both modes draw it; Catch 'Em fills it with the rope, Kick 'Em with the police)
+    this.jail = []; // prisoner types, newest last
+    this.locked = 0; // crooks in the jail (the number on its sign)
+    this.jailShakeT = 0;
+    this.jailPopT = 0;
+    // Kick 'Em police: crooks that got in wait as captives until an officer drags them to the jail
+    this.captives = []; // { e (the crook, no longer in `enemies`), officer }
+    this.police = []; // { x, y, state: 'out' | 'back', captive, facing, t, ux, uy }
     resetTaunts(); // her lines play once per run
   }
 
@@ -620,6 +649,7 @@ export class Game {
       sfx.leak();
       this.floater(this.sx(e.x), this.sy(e.y) - 20, tr('leaked'), '#ff5a6a', e.def.tier === 2 ? 1.3 : 1);
       this.burst(e.x, e.y, '#ff5a6a', 12);
+      this.capture(e); // it stays where it got in until the police fetch it
       return;
     }
     // Act 2: Hasina got in — the run is lost, the score is kept.
@@ -628,6 +658,7 @@ export class Game {
 
   /** The run is lost: Hasina got in. */
   gameOver(reason, e) {
+    this.clearPolice();
     this.reason = reason;
     this.breachAt = { x: e.x, y: e.y, def: e.def, type: e.type };
     this.mode = 'over';
@@ -671,6 +702,7 @@ export class Game {
     this.won = true;
     this.reason = 'win';
     this.score += R.winBonus;
+    this.clearPolice();
     if (this.followers) {
       for (const f of this.followers) this.spawnFleeing(f);
       this.followers = null;
@@ -709,6 +741,98 @@ export class Game {
     }
   }
 
+  // ---------------------------------------------------------------- jail + police
+  /** A prisoner lands in the jail: count it, dust, sound, and the jail rattles and its sign pops. */
+  jailIn(type, x, y) {
+    this.jail.push(type);
+    this.locked++;
+    this.burst(x, y, '#9aa0a6', 12); // dust as it hits the cell
+    play('jail');
+    this.jailShakeT = JAIL_FX.jailShake;
+    this.jailPopT = JAIL_FX.jailPop;
+  }
+
+  /** Jail size on screen (px): it grows with the map but never gets too small to read. */
+  jailBox() {
+    const w = Math.max(100, this.s * 0.85);
+    return { w, h: w * 0.7 };
+  }
+
+  /** Where the police come out of / go into the jail (map units): its door at the foot of the wall. */
+  jailDoor() {
+    const { h } = this.jailBox();
+    return { x: DHAKA[0], y: DHAKA[1] + (h * 0.5 - CONFIG.police.sizePx * 0.42) / this.s };
+  }
+
+  /** A crook got in (Kick 'Em): it leaves the game and stands struggling until an officer fetches it. */
+  capture(e) {
+    Object.assign(e, { plain: true, near: Infinity, hop: 0, hitFlash: 0 });
+    this.captives.push({ e, officer: null });
+  }
+
+  /** The run is over: officers and captives leave the map. */
+  clearPolice() {
+    this.police = [];
+    this.captives = [];
+  }
+
+  /** Officers run out to the captives, grab them and drag them back into the jail. */
+  updatePolice(dt) {
+    const P = CONFIG.police;
+    const door = this.jailDoor();
+    for (const c of this.captives) {
+      c.e.t += dt; // keeps the struggle strip moving
+      if (c.officer || this.police.length >= P.max) continue; // the rest wait for a free officer
+      const o = { x: door.x, y: door.y, state: 'out', captive: c, facing: 1, t: 0, ux: 0, uy: 0 };
+      c.officer = o;
+      this.police.push(o);
+    }
+    for (const o of [...this.police]) {
+      o.t += dt;
+      const c = o.captive;
+      // Out: to the jail side of the captive, so the grab needs no jump. Back: to the door.
+      let to = door;
+      if (o.state === 'out') {
+        const dx = door.x - c.e.x, dy = door.y - c.e.y, d = Math.hypot(dx, dy) || 1;
+        to = { x: c.e.x + (dx / d) * P.holdDx, y: c.e.y + (dy / d) * P.holdDx };
+      }
+      const dx = to.x - o.x, dy = to.y - o.y, d = Math.hypot(dx, dy);
+      const step = (o.state === 'out' ? P.runSpeed : P.dragSpeed) * dt;
+      if (d > 1e-4) { o.ux = dx / d; o.uy = dy / d; }
+      if (Math.abs(dx) > 1e-4) o.facing = dx < 0 ? -1 : 1;
+      if (d <= step) {
+        o.x = to.x; o.y = to.y;
+        if (o.state === 'out') this.policeGrab(o); else this.policeDeliver(o);
+        continue;
+      }
+      o.x += o.ux * step;
+      o.y += o.uy * step;
+      if (o.state === 'back') this.holdCaptive(o);
+    }
+  }
+
+  /** The officer reaches the captive and takes hold of it. */
+  policeGrab(o) {
+    o.state = 'back';
+    this.burst(o.captive.e.x, o.captive.e.y, '#c9b08a', 6);
+    if (SOUNDS.cinch) play('cinch');
+  }
+
+  /** The captive trails `holdDx` behind the officer, leaning away from him. */
+  holdCaptive(o) {
+    const e = o.captive.e;
+    e.x = o.x - o.ux * CONFIG.police.holdDx;
+    e.y = o.y - o.uy * CONFIG.police.holdDx;
+    e.facing = e.x < o.x ? -1 : 1;
+  }
+
+  /** At the door: the captive is thrown in and the officer goes back inside. */
+  policeDeliver(o) {
+    this.police.splice(this.police.indexOf(o), 1);
+    this.captives.splice(this.captives.indexOf(o.captive), 1);
+    this.jailIn(o.captive.e.type, DHAKA[0], DHAKA[1]);
+  }
+
   summary() {
     const R = CONFIG.rush;
     return {
@@ -737,6 +861,8 @@ export class Game {
     this.shake = Math.max(0, this.shake - dt);
     this.flash = Math.max(0, this.flash - dt);
     this.leakFlash = Math.max(0, this.leakFlash - dt);
+    this.jailShakeT = Math.max(0, this.jailShakeT - dt);
+    this.jailPopT = Math.max(0, this.jailPopT - dt);
     for (const p of this.particles) {
       p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92; p.life -= dt;
     }
@@ -824,6 +950,8 @@ export class Game {
 
     // the gang keeps its place behind Hasina
     this.updateFollowers(dt);
+    // the police keep fetching the crooks that got in (in act 2 too)
+    this.updatePolice(dt);
   }
 
   // ---------------------------------------------------------------- effects
@@ -878,15 +1006,17 @@ export class Game {
 
     // sea (full-canvas background)
     const sea = ctx.createLinearGradient(0, 0, 0, this.h);
-    sea.addColorStop(0, '#12476b');
-    sea.addColorStop(1, '#0a2a44');
+    sea.addColorStop(0, '#16607f'); // design pass 2026-12-09: a livelier teal sea
+    sea.addColorStop(1, '#0b3049');
     ctx.fillStyle = sea;
     ctx.fillRect(-20, -20, this.w + 40, this.h + 40);
     // neighbour land. Each country is simplified on its own, so shared borders leave
     // hairline gaps; stroking every shape in its own colour closes them.
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3;
-    for (const [path, color] of [[this.indiaPath, '#2b2633'], [this.otherPath, '#2f2a36'], [this.myPath, '#332d3c']]) {
+    // Warm earth tones (were purple-grey): the crooks' dark suits stand out against them, and they
+    // sit well next to the flag green and red.
+    for (const [path, color] of [[this.indiaPath, '#5a4a3b'], [this.otherPath, '#534537'], [this.myPath, '#5e4e3f']]) {
       ctx.fillStyle = color; ctx.strokeStyle = color;
       ctx.fill(path); ctx.stroke(path);
     }
@@ -929,14 +1059,8 @@ export class Game {
     ctx.stroke(this.indiaBorder);
     ctx.shadowBlur = 0;
 
-    // Dhaka
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(this.sx(DHAKA[0]), this.sy(DHAKA[1]), 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = `600 ${Math.max(10, this.s * 0.09)}px system-ui, sans-serif`;
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.fillText(tr('map.dhaka'), this.sx(DHAKA[0]), this.sy(DHAKA[1]) + Math.max(12, this.s * 0.1));
+    // Dhaka (in a Kick 'Em run: the jail)
+    this.drawDhaka();
 
     // spawn holes in the ground (they replaced the dashed warning rings)
     for (const h of this.holes) this.drawHole(h, t);
@@ -949,6 +1073,9 @@ export class Game {
       ? [...this.enemies, ...this.followers].sort((a, b) => a.y - b.y)
       : this.enemies;
     for (const e of drawn) this.drawEnemy(e, t);
+
+    // Kick 'Em police and the crooks they fetch
+    this.drawPolice(t);
 
     // kicks (hero pops up behind the intruder, on top)
     for (const k of this.kicks) this.drawKick(k);
@@ -986,7 +1113,7 @@ export class Game {
     // floating text
     for (const f of this.floaters) {
       ctx.globalAlpha = Math.min(1, f.life * 2);
-      ctx.font = `800 ${16 * f.scale}px system-ui, sans-serif`;
+      ctx.font = `800 ${16 * f.scale}px ${UI_FONT}`;
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
       const half = ctx.measureText(f.text).width / 2 + 6;
@@ -1023,6 +1150,238 @@ export class Game {
   /** Extra mode-specific drawing on top of the characters (other modes override). */
   drawLayer() {}
 
+  /** True when the jail stands on Dhaka under the characters (a Kick 'Em run; Catch 'Em draws its own on top). */
+  jailAtDhaka() { return this.mode !== 'menu'; }
+
+  /** Dhaka: the white dot (menu, Catch 'Em) or the jail, with the name below it. */
+  drawDhaka() {
+    const { ctx } = this;
+    const x = this.sx(DHAKA[0]), y = this.sy(DHAKA[1]);
+    let labelY = y + Math.max(12, this.s * 0.1);
+    if (this.jailAtDhaka()) {
+      this.drawJail();
+      labelY = y + this.jailBox().h / 2 + Math.max(12, this.s * 0.1);
+    } else {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.font = `600 ${Math.max(10, this.s * 0.09)}px ${UI_FONT}`;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillText(tr('map.dhaka'), x, labelY);
+  }
+
+  /** The jail at Dhaka: a stone box with prisoners behind bars and a 🔒 count. */
+  drawJail() {
+    const { ctx } = this;
+    const { w, h } = this.jailBox();
+    const roofH = h * 0.17, baseH = h * 0.11;
+    const pop = this.jailPopT / JAIL_FX.jailPop; // 1 → 0 after a delivery
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const jx = this.sx(DHAKA[0]);
+    const jy = this.sy(DHAKA[1]);
+    if (this.jailShakeT > 0) ctx.translate(jx + rand(-JAIL_FX.jailShakePx, JAIL_FX.jailShakePx), jy + rand(-JAIL_FX.jailShakePx, JAIL_FX.jailShakePx));
+    else ctx.translate(jx, jy);
+    const L0 = -w / 2, T0 = -h / 2;
+
+    // ground shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(0, h / 2 + 2, w * 0.58, h * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+
+    // stone wall with brick courses
+    const wallTop = T0 + roofH, wallH = h - roofH - baseH;
+    let g = ctx.createLinearGradient(0, wallTop, 0, wallTop + wallH);
+    g.addColorStop(0, '#7b808b'); g.addColorStop(1, '#4b4f59');
+    ctx.fillStyle = g;
+    ctx.fillRect(L0, wallTop, w, wallH);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L0, wallTop, w, wallH); ctx.clip();
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 1;
+    const rows = 6, bh = wallH / rows, bw = w / 6;
+    ctx.beginPath();
+    for (let i = 1; i < rows; i++) { ctx.moveTo(L0, wallTop + i * bh); ctx.lineTo(L0 + w, wallTop + i * bh); }
+    for (let i = 0; i < rows; i++) {
+      for (let x = L0 + (i % 2 ? bw / 2 : 0); x < L0 + w; x += bw) { ctx.moveTo(x, wallTop + i * bh); ctx.lineTo(x, wallTop + (i + 1) * bh); }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // the cell window: dark inside, deeper at the top
+    const wx = L0 + w * 0.09, wy = wallTop + wallH * 0.1, ww = w * 0.82, wh = wallH * 0.82;
+    ctx.fillStyle = '#2b2e35'; // stone frame
+    ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+    g = ctx.createLinearGradient(0, wy, 0, wy + wh);
+    g.addColorStop(0, '#07080b'); g.addColorStop(1, '#232733');
+    ctx.fillStyle = g;
+    ctx.fillRect(wx, wy, ww, wh);
+
+    // prisoners crowd the bars: one face per character (newest in front), with a ×N tag
+    const seen = new Map();
+    for (const type of this.jail) { seen.delete(type); seen.set(type, (seen.get(type) || 0)); }
+    for (const type of this.jail) seen.set(type, seen.get(type) + 1);
+    const faces = [...seen.entries()].slice(-4);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
+    const slot = ww / Math.max(faces.length, 3);
+    const fs = Math.min(wh * 1.05, slot * 1.45);
+    faces.forEach(([type, count], i) => {
+      const cdef = CHARACTERS[type];
+      if (!cdef) return;
+      const fx = wx + ww / 2 + (i - (faces.length - 1) / 2) * slot;
+      const fy = wy + wh - fs / 2 + 1 + Math.sin(this.time * 2 + i * 1.7) * 1.2; // shuffling about
+      const frame = getFrame(cdef, 'jailed', this.time + i * 0.37);
+      const spr = frame ? null : getSprite(cdef, 'idle');
+      if (frame) ctx.drawImage(frame.img, frame.sx, 0, frame.side, frame.side, fx - fs / 2, fy - fs / 2, fs, fs);
+      else if (spr) ctx.drawImage(spr, fx - fs / 2, fy - fs / 2, fs, fs);
+      else {
+        ctx.fillStyle = cdef.color;
+        ctx.beginPath(); ctx.arc(fx, fy, fs * 0.38, 0, Math.PI * 2); ctx.fill();
+        ctx.font = `${fs * 0.5}px ${EMOJI_FONT}`;
+        ctx.fillText(cdef.emoji, fx, fy);
+      }
+      if (count > 1) {
+        ctx.font = `800 ${Math.max(9, fs * 0.26)}px ${UI_FONT}`;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.strokeText(`×${fmt(count)}`, fx + fs * 0.26, wy + wh - fs * 0.16);
+        ctx.fillStyle = '#ffe15a';
+        ctx.fillText(`×${fmt(count)}`, fx + fs * 0.26, wy + wh - fs * 0.16);
+      }
+    });
+    // shadow under the lintel
+    g = ctx.createLinearGradient(0, wy, 0, wy + wh * 0.3);
+    g.addColorStop(0, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(wx, wy, ww, wh * 0.3);
+    ctx.restore();
+
+    // round steel bars with a highlight, one cross bar, rivets
+    const bars = 5, barW = Math.max(3, w * 0.034);
+    const steel = (x0, y0, x1, y1) => {
+      const sg = ctx.createLinearGradient(x0, y0, x1, y1);
+      sg.addColorStop(0, '#15171b'); sg.addColorStop(0.45, pop > 0.5 ? '#ffffff' : '#aab0ba'); sg.addColorStop(1, '#1d2026');
+      return sg;
+    };
+    for (let i = 1; i <= bars; i++) {
+      const bx = wx + (ww / (bars + 1)) * i;
+      ctx.fillStyle = steel(bx - barW / 2, 0, bx + barW / 2, 0);
+      ctx.fillRect(bx - barW / 2, wy - 2, barW, wh + 4);
+    }
+    const cy = wy + wh * 0.3;
+    ctx.fillStyle = steel(0, cy - barW / 2, 0, cy + barW / 2);
+    ctx.fillRect(wx - 2, cy - barW / 2, ww + 4, barW);
+    ctx.fillStyle = '#0e0f12';
+    for (let i = 1; i <= bars; i++) { ctx.beginPath(); ctx.arc(wx + (ww / (bars + 1)) * i, cy, barW * 0.42, 0, Math.PI * 2); ctx.fill(); }
+
+    // brass padlock hanging from the cross bar
+    const px = wx + ww * 0.5, py = cy + barW * 2.1, pw = barW * 2.6;
+    ctx.strokeStyle = '#c9ced6'; ctx.lineWidth = Math.max(1.5, barW * 0.5);
+    ctx.beginPath(); ctx.arc(px, py - pw * 0.35, pw * 0.3, Math.PI, 0); ctx.stroke();
+    roundRect(ctx, px - pw / 2, py - pw * 0.35, pw, pw * 0.8, 2);
+    ctx.fillStyle = '#e2b23a'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#7a5a12'; ctx.stroke();
+    ctx.fillStyle = '#5a400c';
+    ctx.beginPath(); ctx.arc(px, py + pw * 0.02, pw * 0.11, 0, Math.PI * 2); ctx.fill();
+
+    // hazard-striped base
+    const by = T0 + h - baseH;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L0 - 3, by, w + 6, baseH); ctx.clip();
+    ctx.fillStyle = '#1b1c1f'; ctx.fillRect(L0 - 3, by, w + 6, baseH);
+    ctx.fillStyle = '#f2c230';
+    for (let x = L0 - baseH; x < L0 + w + 6; x += baseH * 1.6) {
+      ctx.beginPath(); ctx.moveTo(x, by + baseH); ctx.lineTo(x + baseH, by); ctx.lineTo(x + baseH * 1.8, by); ctx.lineTo(x + baseH * 0.8, by + baseH); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+
+    // roof slab with battlements
+    g = ctx.createLinearGradient(0, T0, 0, T0 + roofH);
+    g.addColorStop(0, '#9aa0ab'); g.addColorStop(1, '#5d626d');
+    ctx.fillStyle = g;
+    ctx.fillRect(L0 - 4, T0, w + 8, roofH);
+    const cw = (w + 8) / 9;
+    for (let i = 0; i < 9; i += 2) ctx.fillRect(L0 - 4 + i * cw, T0 - roofH * 0.42, cw, roofH * 0.45);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(L0 - 4, T0 + roofH - 2, w + 8, 2);
+
+    // sign: JAIL + the count, popping when someone is thrown in
+    const label = `${tr('lJail')} ${fmt(this.locked)}`;
+    ctx.save();
+    ctx.translate(0, T0 + roofH * 0.42);
+    const sc = 1 + 0.45 * Math.sin(pop * Math.PI);
+    ctx.scale(sc, sc);
+    ctx.font = `900 ${Math.max(11, roofH * 0.95)}px ${UI_FONT}`;
+    const tw = ctx.measureText(label).width + 16, th = Math.max(16, roofH * 1.25);
+    roundRect(ctx, -tw / 2, -th / 2, tw, th, 4);
+    ctx.fillStyle = '#16171a'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#f2c230'; ctx.stroke();
+    ctx.fillStyle = pop > 0 ? '#ffffff' : '#f2c230';
+    ctx.fillText(label, 0, 1);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  /** Captives and officers, back to front. */
+  drawPolice(t) {
+    if (!this.captives.length) return;
+    const list = [...this.captives.map((c) => ({ y: c.e.y, c })), ...this.police.map((o) => ({ y: o.y, o }))];
+    list.sort((a, b) => a.y - b.y);
+    for (const it of list) {
+      if (it.c) this.drawCaptive(it.c.e, t);
+      else this.drawOfficer(it.o);
+    }
+  }
+
+  /** A crook that got in: its struggle strip (walk when it has none), shaking a little. */
+  drawCaptive(e, t) {
+    const { ctx } = this;
+    e.pose = hasAnim(e.def, 'struggle') ? 'kicked' : 'walk';
+    ctx.save();
+    ctx.translate(Math.sin(t * 40 + e.seed * 7) * 1.5, 0); // px, the shake
+    this.drawEnemy(e, t);
+    ctx.restore();
+  }
+
+  /** A police officer: run strip out, drag strip back (fallbacks: run, stills, 👮 badge). Art faces right. */
+  drawOfficer(o) {
+    const { ctx } = this;
+    const size = CONFIG.police.sizePx;
+    const anim = o.state === 'back' ? 'drag' : 'run';
+    const frame = getFrame(POLICE, anim, o.t) || (anim === 'drag' ? getFrame(POLICE, 'run', o.t) : null);
+    let sprite = null;
+    if (!frame) {
+      const p = [anim, 'run'].find((k) => hasAsset(POLICE.sprites[k])) || 'ready';
+      sprite = getSprite(POLICE, p);
+    }
+    const x = this.sx(o.x), y = this.sy(o.y);
+    const bob = Math.abs(Math.sin(o.t * 12)) * 3;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(x, y + size * 0.42, size * 0.32, size * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(x, y - bob);
+    if (frame || sprite) {
+      if (o.facing < 0) ctx.scale(-1, 1);
+      if (frame) ctx.drawImage(frame.img, frame.sx, 0, frame.side, frame.side, -size / 2, -size / 2, size, size);
+      else ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+    } else {
+      const rr = size * 0.4;
+      ctx.fillStyle = POLICE.color;
+      ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${rr * 1.3}px ${EMOJI_FONT}`;
+      ctx.fillText(POLICE.emoji, 0, 0);
+    }
+    ctx.restore();
+  }
+
   /** First-run hint over the first intruder. */
   drawHint(t) {
     if (this.mode !== 'playing' || this.stats.caught !== 0 || !this.enemies.length) return;
@@ -1033,7 +1392,7 @@ export class Game {
   /** `scale` = the canvas scale it is drawn under (a pulsing hint), so the screen clamp stays right. */
   hintText(text, x, y, scale = 1) {
     const { ctx } = this;
-    ctx.font = `800 18px system-ui, sans-serif`;
+    ctx.font = `800 18px ${UI_FONT}`;
     const half = (ctx.measureText(text).width / 2) * scale + 6;
     x = clamp(x * scale, half, Math.max(half, this.w - half)) / scale; // keep the whole hint on screen
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.7)';
@@ -1051,7 +1410,7 @@ export class Game {
     const { ctx } = this;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.font = `700 13px ${UI_FONT}`;
     for (const q of this.quips) {
       const grow = Math.min(1, q.t / 0.1);
       const fade = clamp((q.life - q.t) / 0.25, 0, 1);
@@ -1163,7 +1522,7 @@ export class Game {
     ctx.fillRect(x - 2, y - 2, bw + 4, bh + 4);
     ctx.fillStyle = color;
     ctx.fillRect(x, y, bw * clamp(fill, 0, 1), bh);
-    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.font = `800 12px ${UI_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -1258,7 +1617,7 @@ export class Game {
       }
       // Name tag below the feet (once it is fully out of the hole).
       if (!emerging && !e.plain && e.def.tier <= 2) {
-        ctx.font = `700 ${Math.max(11, r * 0.5)}px system-ui, sans-serif`; // Bangla names need a little more size
+        ctx.font = `700 ${Math.max(11, r * 0.5)}px ${UI_FONT}`; // Bangla names need a little more size
         ctx.fillStyle = '#fff';
         ctx.fillText(tr(`char.${e.type}`).toUpperCase(), x, feetY + 10);
       }
@@ -1288,7 +1647,7 @@ export class Game {
     }
     // name tag
     if (!emerging && !e.plain && e.def.tier <= 2) {
-      ctx.font = `700 ${Math.max(11, r * 0.5)}px system-ui, sans-serif`; // Bangla names need a little more size
+      ctx.font = `700 ${Math.max(11, r * 0.5)}px ${UI_FONT}`; // Bangla names need a little more size
       ctx.fillStyle = '#fff';
       ctx.fillText(tr(`char.${e.type}`).toUpperCase(), x, y + r + 10);
     }

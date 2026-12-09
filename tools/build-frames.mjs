@@ -6,8 +6,8 @@
 // Sources per character (art-src/<kind>/<id>/, git-ignored):
 //   enemies: <anim>.mp4 video clip (Hasina + seniors, Google Flow, 16:9, flat green) or
 //            <anim>-sheet.jpg sprite sheet (small leaders): walk 3×2, struggle 2×2, jailed 2×2
-//   heroes:  master.jpg + <anim>-sheet.jpg on flat MAGENTA: kick 2×2, run 3×2, throw 2×2,
-//            pull 2×2, cheer 2×1
+//   heroes:  master.jpg + <anim>-sheet.jpg on flat MAGENTA: kick 2×2, run 3×2 (police 4×2), throw 2×2,
+//            pull 2×2, cheer 2×1, drag 2×2 (police)
 // Output: assets/<kind>/<id>/<anim>-strip.webp, plus 384 px PNG stills so the old art never
 // mixes with the new: enemies walk.png (first walk frame); heroes ready.png (the master) and
 // kick/run/throw/pull/cheer.png (one key frame each).
@@ -45,6 +45,11 @@ const HERO_ANIMS = {
   throw: { cols: 2, rows: 2, still: 2, anchor: 'center' },
   pull: { cols: 2, rows: 2, still: 1, anchor: 'center' },
   cheer: { cols: 2, rows: 1, still: 0 },
+  drag: { cols: 2, rows: 2, still: 0, anchor: 'center' }, // police only: walking, one arm back holding a crook
+};
+// Sheets that came out in another grid than the default above: { id: { anim: { cols, rows } } }.
+const HERO_GRID = {
+  police: { run: { cols: 4, rows: 2 } },
 };
 const KINDS = ['enemies', 'heroes'];
 
@@ -183,9 +188,10 @@ async function buildHero(ev, id) {
   fs.mkdirSync(out, { recursive: true });
   // ready.png = the master (fighting-ready stance)
   write(path.join(out, 'ready.png'), await ev(`await ktoFromSheet(${JSON.stringify(dataUrl(path.join(dir, 'master.jpg')))}, 1, 1, ${JSON.stringify({ size: 384, png: true, key: 'magenta' })})`));
-  for (const [anim, a] of Object.entries(HERO_ANIMS)) {
+  for (let [anim, a] of Object.entries(HERO_ANIMS)) {
     const sheet = path.join(dir, `${anim}-sheet.jpg`);
     if (!fs.existsSync(sheet)) continue;
+    a = { ...a, ...HERO_GRID[id]?.[anim] };
     const src = JSON.stringify(dataUrl(sheet));
     const base = { key: 'magenta', anchor: a.anchor };
     const file = write(path.join(out, `${anim}-strip.webp`), await ev(`await ktoFromSheet(${src}, ${a.cols}, ${a.rows}, ${JSON.stringify({ ...base, size: SIZE })})`));

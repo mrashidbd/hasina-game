@@ -8,7 +8,7 @@ import { EMOJI_FONT } from './game.js';
 import { HEROES } from './data/heroes.js';
 import { CHARACTERS } from './data/enemies.js';
 
-const CARD_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const CARD_FONT = '"NE Bangla", "NE Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const CARD_SIZES = { post: [1080, 1350], story: [1080, 1920] };
 // Host + path of the canonical URL, printed at the bottom of every card.
 const URL_TEXT = (() => {
@@ -196,15 +196,6 @@ function drawCharacters(ctx, cx, cy, u, heroDef, lassoWin) {
   drawFigure(ctx, heroImg, heroDef, heroX, heroY, size * 1.08, lassoWin ? 0 : 12 * Math.PI / 180);
 }
 
-function drawKicker(ctx, cx, baseline, size) {
-  ctx.font = font(800, size);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#7cffb2';
-  shadow(ctx, size * 0.3);
-  ctx.fillText(t('cardKicker').toUpperCase(), cx, baseline);
-  unshadow(ctx);
-}
-
 // The game logo (icons/logo.webp). Cards fall back to the text title until it has loaded.
 const LOGO = typeof Image === 'undefined' ? null : new Image();
 if (LOGO) LOGO.src = 'icons/logo.webp';
@@ -302,94 +293,159 @@ function drawFooter(ctx, cx, h, u) {
   ctx.globalAlpha = 1;
 }
 
+// Painted scene per mode (Google Flow art, assets/share/): the hero kicking Hasina out, or
+// Hasina roped into the jail. Cards fall back to the drawn sprites until it has loaded.
+const ART_FILES = { classic: 'assets/share/kick.webp', lasso: 'assets/share/catch.webp' };
+const ART = {};
+if (typeof Image !== 'undefined') {
+  for (const [mode, src] of Object.entries(ART_FILES)) { ART[mode] = new Image(); ART[mode].src = src; }
+}
+const artFor = (mode) => {
+  const img = ART[mode === 'lasso' ? 'lasso' : 'classic'];
+  return img && img.complete && img.naturalWidth ? img : null;
+};
+/** Resolves once both scenes have loaded (or failed): call before drawing a card off-screen. */
+export const cardArtReady = () => Promise.all(Object.values(ART).map((i) => i.decode().catch(() => {})));
+
+/** `img` scaled to cover the box (x, y, bw, bh), anchored at `ay` (0 top … 1 bottom) vertically. */
+function drawCover(ctx, img, x, y, bw, bh, ay = 0.5) {
+  const sc = Math.max(bw / img.naturalWidth, bh / img.naturalHeight);
+  const iw = img.naturalWidth * sc, ih = img.naturalHeight * sc;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, bw, bh); ctx.clip();
+  ctx.drawImage(img, x + (bw - iw) / 2, y + (bh - ih) * ay, iw, ih);
+  ctx.restore();
+}
+
+/** Vertical shade: transparent at `from`, `color` at `to` (fractions of h; from > to shades upward). */
+function shade(ctx, w, h, from, to, color) {
+  const g = ctx.createLinearGradient(0, h * from, 0, h * to);
+  g.addColorStop(0, color.replace('A', '0'));
+  g.addColorStop(1, color.replace('A', '1'));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, Math.min(from, to) * h, w, Math.abs(to - from) * h);
+}
+
+/** The mode's name on a pill: gold for Catch 'Em, green for Kick 'Em (the menu card colours). */
+function drawModePill(ctx, mode, cx, y, size) {
+  const label = (mode === 'lasso' ? t('playLasso') : t('play')).toUpperCase();
+  ctx.font = font(800, size);
+  const tw = ctx.measureText(label).width;
+  const pw = tw + size * 1.6, ph = size * 1.7;
+  const g = ctx.createLinearGradient(0, y, 0, y + ph);
+  if (mode === 'lasso') { g.addColorStop(0, '#e6b866'); g.addColorStop(1, '#a8742f'); } else { g.addColorStop(0, '#22b874'); g.addColorStop(1, '#0f6a45'); }
+  shadow(ctx, size * 0.5);
+  ctx.fillStyle = g;
+  roundRect(ctx, cx - pw / 2, y, pw, ph, ph / 2);
+  ctx.fill();
+  unshadow(ctx);
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = Math.max(2, size * 0.08);
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, cx, y + ph * 0.68);
+  return ph;
+}
+
 /**
  * Draw a share card. `data` is a game summary or `{ promo: true }`.
- * Portrait (1080×1350 / 1080×1920) stacks everything; landscape (1200×630,
- * link previews) puts the characters on the left half and text on the right.
+ * Portrait (1080×1350 / 1080×1920): the mode's painted scene fills the card, the logo and the
+ * mode pill sit on the sky at the top, the headline and score on a dark shade at the bottom.
+ * Landscape (1200×630, link previews): the scene on the left, the text on the right.
  */
 export function drawCard(ctx, w, h, data) {
   const u = Math.min(w, h);
   const s = data && data.promo ? null : data;
+  const mode = s?.mode === 'lasso' ? 'lasso' : 'classic';
   const heroDef = HEROES[s?.hero] || HEROES.farmer;
-  const lassoWin = s?.mode === 'lasso' && s.won;
+  const lassoWin = mode === 'lasso' && s?.won;
+  const art = artFor(mode);
   const portrait = h >= w;
   ctx.save();
   ctx.textBaseline = 'alphabetic';
 
-  // Background: deep green with a big soft flag-red disc behind the characters.
+  // Base: deep green (shows where the scene does not reach, e.g. under a story card's art).
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   bg.addColorStop(0, '#0b3d2a');
-  bg.addColorStop(1, '#0f6a45');
+  bg.addColorStop(1, '#06231a');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
   const f = {
-    kicker: u * (portrait ? 0.03 : 0.028),
-    title: u * (portrait ? 0.105 : 0.1),
-    head: u * (portrait ? 0.048 : 0.045),
-    score: u * (portrait ? 0.13 : 0.105),
+    head: u * (portrait ? 0.05 : 0.045),
+    score: u * (portrait ? 0.15 : 0.105),
     small: u * (portrait ? 0.034 : 0.033),
+    pill: u * (portrait ? 0.034 : 0.03),
   };
   const pad = u * 0.07;
-  const colW = portrait ? w - pad * 2 : w * 0.5 - pad; // text column width
-  const cx = portrait ? w / 2 : w * 0.5 + colW / 2;    // text column centre
-
-  // Headline wrap (measured with its real font) and a text title that shrinks to fit.
   const headLine = s ? headline(s) : t('cardPromo');
-  ctx.font = font(800, f.head);
-  const lines = wrapText(ctx, headLine, colW);
-  const titleMax = portrait ? w - pad : colW;
-  let tf = f.title;
-  ctx.font = font(900, tf);
-  while (tf > u * 0.05 && ctx.measureText(t('title')).width > titleMax) {
-    tf -= u * 0.004;
-    ctx.font = font(900, tf);
-  }
 
   if (portrait) {
-    // Distribute the blocks between the top edge and the footer.
-    const kickerH = f.kicker * 1.35;
-    const logoH = logoReady() ? u * 0.19 : 0; // the logo replaces the text title
-    const titleH = logoH || tf * 1.15;
-    let bandH = Math.max(u * 0.3, Math.min(h * 0.26, u * 0.46)); // character band
-    const headH = lines.length * f.head * 1.3 + u * 0.02;
-    const scoreH = s ? f.score + u * 0.085 + f.small * 1.4 : 0;
-    const y0 = u * 0.045;
-    const y1 = h - u * 0.13 - u * 0.05;
-    let total = kickerH + titleH + bandH + headH + scoreH;
-    if (total > y1 - y0) bandH = Math.max(u * 0.22, bandH - (total - (y1 - y0))); // long wrap: shrink art first
-    total = kickerH + titleH + bandH + headH + scoreH;
-    const gaps = s ? 4 : 3;
-    const gap = Math.max(u * 0.018, Math.min(u * 0.06, (y1 - y0 - total) / gaps));
-    let y = y0 + Math.max(0, (y1 - y0 - total - gap * gaps) * 0.4); // story cards breathe
+    const cx = w / 2;
+    // Bottom block first (built upward from the footer), so the scene can stop just above it.
+    ctx.font = font(800, f.head);
+    const lines = wrapText(ctx, headLine, w - pad * 2);
+    const footTop = h - u * 0.13 - u * 0.04;
+    const statH = s ? f.small * 2.2 : 0;
+    const scoreH = s ? f.score * 1.05 : 0;
+    const headH = lines.length * f.head * 1.3;
+    const yHead = footTop - statH - scoreH - headH - u * 0.03;
 
-    const yKicker = y + f.kicker;
-    y += kickerH + gap;
-    const yTitle = y + tf * 0.9;
-    y += titleH + gap;
-    // Art first: the translucent flag disc must sit behind the title, not over it.
-    drawCharacters(ctx, w / 2, y + bandH / 2, u, heroDef, lassoWin);
-    drawKicker(ctx, cx, yKicker, f.kicker);
-    if (logoH) drawLogo(ctx, cx, yTitle - tf * 0.9, logoH);
-    else drawTitle(ctx, cx, yTitle, tf);
-    y += bandH + gap;
-    drawHeadLines(ctx, lines, cx, y, f.head);
-    y += headH + gap;
-    if (s) drawScoreBlock(ctx, s, cx, y, f);
-  } else {
-    drawCharacters(ctx, w * 0.26, h * 0.55, u, heroDef, lassoWin);
-    // The promo (link preview) has no score block, so its text sits lower, centred.
-    const logoH = logoReady() ? u * (s ? 0.24 : 0.4) : 0;
-    const top = h * (s ? 0.14 : logoH ? 0.16 : 0.27);
-    drawKicker(ctx, cx, top, f.kicker);
-    const yT = top + f.kicker * 0.6;
-    if (logoH) drawLogo(ctx, cx, yT, logoH);
-    else drawTitle(ctx, cx, top + f.kicker * 1.5 + tf * 0.9, tf);
-    const yHead = logoH ? yT + logoH + u * 0.01 : top + f.kicker * 1.5 + tf * 1.3;
+    // The scene fills the width down to the headline (cover-cropped around the action), then fades out.
+    const artBottom = yHead + u * 0.02;
+    if (art) {
+      const artH = Math.min(artBottom, w * art.naturalHeight / art.naturalWidth);
+      drawCover(ctx, art, 0, 0, w, artH, 0.5);
+      shade(ctx, w, h, (artH - u * 0.22) / h, artH / h, 'rgba(4,20,14,A)');
+      ctx.fillStyle = 'rgb(4,20,14)';
+      ctx.fillRect(0, artH, w, h - artH);
+    } else {
+      drawCharacters(ctx, cx, artBottom * 0.55, u, heroDef, lassoWin);
+    }
+
+    // Top: logo + mode pill. A post card (4:5) has little sky to spare, so they sit small in the
+    // top-left corner; a story card (9:16) centres them over a soft top shade.
+    const compact = h / w < 1.5;
+    const logoH = logoReady() ? u * (compact ? 0.15 : 0.2) : 0;
+    const logoW = logoH ? logoH * LOGO.naturalWidth / LOGO.naturalHeight : u * 0.3;
+    const lx = compact ? u * 0.04 + logoW / 2 : cx;
+    shade(ctx, w, h, compact ? 0.16 : 0.2, 0, 'rgba(4,20,14,A)');
+    let y = u * 0.03;
+    if (logoH) drawLogo(ctx, lx, y, logoH); else drawTitle(ctx, lx, y + u * 0.09, u * 0.08);
+    y += (logoH || u * 0.11) + u * 0.005;
+    drawModePill(ctx, mode, lx, y, compact ? f.pill * 0.85 : f.pill);
+
     drawHeadLines(ctx, lines, cx, yHead, f.head);
-    if (s) drawScoreBlock(ctx, s, cx, yHead + lines.length * f.head * 1.3 + u * 0.02, f);
+    if (s) drawScoreBlock(ctx, s, cx, yHead + headH + u * 0.015, f);
+    drawFooter(ctx, cx, h, u);
+  } else {
+    // left: the scene; a soft edge blends it into the text side
+    const artW = w * 0.46;
+    if (art) {
+      drawCover(ctx, art, 0, 0, artW, h, 0.45);
+      const g = ctx.createLinearGradient(artW - u * 0.18, 0, artW, 0);
+      g.addColorStop(0, 'rgba(6,35,26,0)');
+      g.addColorStop(1, 'rgba(6,35,26,1)');
+      ctx.fillStyle = g;
+      ctx.fillRect(artW - u * 0.18, 0, u * 0.18, h);
+    } else {
+      drawCharacters(ctx, w * 0.26, h * 0.55, u, heroDef, lassoWin);
+    }
+    const colW = w - artW - pad * 1.5;
+    const cx = artW + pad * 0.5 + colW / 2;
+    ctx.font = font(800, f.head);
+    const lines = wrapText(ctx, headLine, colW);
+    const logoH = logoReady() ? u * (s ? 0.26 : 0.38) : 0;
+    let y = h * (s ? 0.06 : 0.1);
+    if (logoH) drawLogo(ctx, cx, y, logoH); else drawTitle(ctx, cx, y + u * 0.1, u * 0.1);
+    y += (logoH || u * 0.13) + u * 0.01;
+    if (s) y += drawModePill(ctx, mode, cx, y, f.pill) + u * 0.01;
+    drawHeadLines(ctx, lines, cx, y, f.head);
+    y += lines.length * f.head * 1.3 + u * 0.02;
+    if (s) drawScoreBlock(ctx, s, cx, y, f);
+    drawFooter(ctx, cx, h, u);
   }
-  drawFooter(ctx, cx, h, u);
   drawStudio(ctx, w, h, u, portrait);
   ctx.restore();
 }
@@ -399,6 +455,7 @@ export function drawCard(ctx, w, h, data) {
 /** Off-screen PNG of the share card: 'post' (1080×1350) or 'story' (1080×1920). */
 export async function makeCardBlob(s, size = 'post') {
   const [w, h] = CARD_SIZES[size] || CARD_SIZES.post;
+  await cardArtReady();
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;

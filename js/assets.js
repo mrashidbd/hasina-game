@@ -3,7 +3,7 @@
 // manifest falls back to emoji without any 404s.
 import { CONFIG } from './config.js';
 import { CHARACTERS } from './data/enemies.js';
-import { HEROES } from './data/heroes.js';
+import { HEROES, POLICE } from './data/heroes.js';
 import { ASSET_FILES } from './data/asset-manifest.js';
 
 const known = new Set(ASSET_FILES);
@@ -26,7 +26,7 @@ export const hasAnim = (def, anim) => hasAsset(def?.anims?.[anim]);
  * Hero kick/run strips are small and needed at once, so they preload as well.
  */
 export function preloadImages(onLoad) {
-  for (const def of [...Object.values(CHARACTERS), ...Object.values(HEROES)]) {
+  for (const def of [...Object.values(CHARACTERS), ...Object.values(HEROES), POLICE]) {
     // heroes' kick/run strips are needed at once; enemies don't have them (undefined skips)
     const eagerAnims = [def.anims?.kick, def.anims?.run];
     for (const path of [...Object.values(def.sprites || {}), def.anims?.walk, ...eagerAnims]) {

@@ -40,3 +40,9 @@ export const HEROES = {
     emoji: '🧑', color: '#c9a227', sprites: spritePaths('heroes', 'common', ['ready', 'kick', 'cheer', 'run', 'throw', 'pull']), anims: heroAnims('common'), hands: HANDS.common, sound: 'hero_common',
   },
 };
+
+// The Kick 'Em police (not a pickable hero): officers fetch the crooks that got in.
+// Art may be missing: the game falls back to the 👮 emoji in a round badge.
+export const POLICE = {
+  emoji: '👮', color: '#2d4f8f', sprites: spritePaths('heroes', 'police', ['ready', 'run', 'drag']), anims: animPaths('heroes', 'police', ['run', 'drag']), sound: null,
+};

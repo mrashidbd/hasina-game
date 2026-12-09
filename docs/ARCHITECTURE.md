@@ -37,7 +37,7 @@ an extension point).
   the static sprite and its fakes (waddle, lean/squash, bob); otherwise the old path is used.
   Mapping: walking → walk; Catch 'Em roped (`pose 'kicked'`) and yanked → struggle; jail → jailed;
   classic flee → kicked; climbing out of a hole → emerge (by climb progress).
-  **Heroes** (2026-11-19): `kick` (classic kick, by kick progress), `run` (orbit/chase), `throw`
+  **Heroes** (2026-11-19): `kick` (classic kick, by kick progress), `run` (chase/idle stroll), `throw`
   (by rope age), `pull` (reeling), `cheer`; sources are magenta-keyed sheets in `art-src/heroes/<id>/`,
   and the tool also writes new `ready/kick/run/throw/pull/cheer.png` stills.
   Built by `tools/build-frames.mjs` from `art-src/enemies/<id>/` (Flow clips `<anim>.mp4` and
@@ -191,6 +191,15 @@ One run = two acts, about a minute. All numbers: `CONFIG.rush`. State: `act`
 3. `catch()`: small leader `smallScore` (1), senior `seniorScore` (3; all seniors have
    `seniorTaps` = 3 HP here). No combos or bonuses. `breach()` of a tier 2/3:
    `gotIn++` (HUD "GOT IN"); no penalty, no hearts, and he does **not** join the gang any more.
+   Then `capture(e)` (2026-12-09): he leaves `enemies` for `captives` (struggle strip, no name tag)
+   and the **police** fetch him: `updatePolice` sends one officer per captive (at most
+   `CONFIG.police.max`) from `jailDoor()` at `runSpeed`; `policeGrab` → he drags the captive back
+   `holdDx` behind him at `dragSpeed` (`holdCaptive`); `policeDeliver` → `jailIn()` (pop, shake,
+   sound) and the officer vanishes. Art: `POLICE` in `js/data/heroes.js` (`run`, `drag` strips,
+   `ready` still; 👮 badge fallback), drawn by `drawPolice` / `drawOfficer`. In Kick 'Em the jail
+   (`drawJail`, shared with Catch 'Em, now in `Game` with `jail`, `locked`, `jailIn()`,
+   `jailBox()`, `JAIL_FX`) replaces the Dhaka dot; its sign counts the police's prisoners.
+   `gameOver()`, `rushWin()` and `reset()` clear police and captives.
 4. `clock ≤ 0` → `startFinale()` at once: no banner, no pause. If `finalePoint()` finds no
    spot it returns and `updatePlay` calls it again on the next frame (`act` is still `'rush'`).
    - The tier 2/3 crooks on the map are split: the first `gangMax` (8) become the gang, the
@@ -310,11 +319,15 @@ Tunables: `CONFIG.lasso`; first design in `docs/PLAN-lasso.md` (its sneak-ins, l
   screen. `state: 'lurk'` wanders between waypoints with a per-tier turn timer
   (`turnTier3/2/Main`); speed comes from `lurkSpeed(def)` (tier 2 and Hasina are fast).
   Spawns go through `warn()` → `spawnPoint()`, up to a level-based cap.
-- **Hero**: `hx, hy` (map units), `heroState: 'orbit' | 'chase' | 'return'`, `heroA` /
-  `heroDir` (orbit around DHAKA at `orbitRadius`; `reverse()`), `chaseTarget` (a crook or
-  a point). `onPointer`: in `ropeRange` → `throwRope(target)`, else chase until in reach,
-  then throw. The hero stands still while `rope` is set, and returns to the orbit
-  afterwards.
+- **Hero** (no orbit since 2026-12-09): `hx, hy` (map units), `heroState: 'idle' | 'chase'`,
+  `chaseTarget` (a crook or a point). Start: right of the jail, at least `heroStartDx` from DHAKA
+  and never on the jail (its minimum px width counts on phones). `goIdle()` sets the anchor
+  `anchorX/Y` to where he stands; idle = stand `idleStand` s (ready still + 2 px breathing bob),
+  stroll within `idlePace` at `idleWalkSpeed`, repeat. `onPointer`: in `ropeRange` →
+  `throwRope(target)`, else chase (`heroRunSpeed`) only until it is in reach, then throw; a new tap
+  retargets, a tap cancels the cheer. While `rope` is set he stands still; afterwards he cheers on
+  the spot after a lockup and goes idle where he is (no return trip). `clampHero()` keeps him on
+  screen.
 - **Rope** `{ phase: 'out' | 'back' | 'reel', x, y, tx, ty, target, cx, cy, auto, tug, autoT }`:
   - homing toward a tapped crook while `out`;
   - `landLoop()` (hit or miss);
@@ -358,7 +371,7 @@ Tunables: `CONFIG.lasso`; first design in `docs/PLAN-lasso.md` (its sneak-ins, l
     followers (the rope snap was kept on purpose, user decision 2026-12-07); `lockUp()` / `mainSlip()` → `endFinale()` (the line runs off; the run ends right after).
   - `drawSpotlight(t)`: a soft pulsing light under her.
 - **Drawing** (`drawLayer`): `drawJail()` (stone box at DHAKA, the last 8 prisoners' faces,
-  bars, 🔒 count, shake), the orbit circle, `drawYanks()` (spinning arc
+  bars, 🔒 count, shake; the jail itself lives in `Game` since 2026-12-09), `drawYanks()` (spinning arc
   into the jail), rope / loop / tug meter, the chase line, the hero, and the range ring.
 - **Same-type cap (2026-11-28):** `Game.roomFor(type)` / `countOf` (enemies + warnings) keep at
   most `CONFIG.spawn.maxSameType` (1 since 2026-12-06) of one character on the map in both modes. `spawn()` refuses
@@ -406,10 +419,20 @@ The only map label is Dhaka (`t('map.dhaka')`); the neighbour and sea labels wer
   and a hint line (`kNextStar` / `kAllStars` / `kLoseGang` / `kLoseSolo`).
 - `drawCard(ctx, w, h, data)` draws the card on any canvas: portrait for the post
   (1080×1350) and story (1080×1920) images, landscape for the 1200×630 link preview;
-  `data` is a run summary or `{ promo: true }`. The flag disc and characters are drawn
-  before the text. Bangla uses the bundled font "KTO Bangla"
-  (`assets/fonts/noto-sans-bengali-800.woff2`, `@font-face` in `css/style.css`, Bengali
-  range only); `ensureCardFont()` loads it first because canvas doesn't wait for fonts.
+  `data` is a run summary or `{ promo: true }`. Since 2026-12-09 each mode has its own painted
+  scene (Google Flow, `art-src/share/` → `assets/share/kick.webp` / `catch.webp`, 1080×1440):
+  the hero kicking Hasina away (Kick 'Em) or the farmer with Hasina roped in the jail (Catch 'Em).
+  Portrait: the scene fills the width down to the headline (cover crop) and fades into dark green;
+  logo + mode pill (`drawModePill`) on top (small, top-left on the 4:5 post card; centred on the
+  story card); headline, score, stats, CTA + URL and the studio disc at the bottom. Landscape: the
+  scene on the left 46 %, text on the right. Until a scene has loaded, the old drawn sprites
+  (`drawCharacters`) stand in; `makeCardBlob` awaits `cardArtReady()` first.
+- **Fonts** (2026-12-09): Baloo Da 2 (SIL OFL, `assets/fonts/`, licence `OFL.txt`), two
+  `@font-face` families in `css/style.css`: `NE Bangla` (Bengali range only, so it can lead every
+  stack and Latin falls through) and `NE Display` (Latin, for titles, buttons, big numbers).
+  Canvas text uses `UI_FONT` from `js/game.js`; share cards `CARD_FONT`. main.js calls
+  `document.fonts.load` for both at start, because canvas never waits for a font. Both files are
+  in the SW precache.
 - Sharing: `shareResult(s, blob)` → Web Share with the PNG file → text-only share → download
   + clipboard. main.js passes the already-rendered preview blob so the share call stays
   inside the tap's user activation (Safari refuses otherwise). WhatsApp / Facebook buttons
@@ -452,10 +475,11 @@ at the top of `js/i18n.js`, used inside sentences through template strings. Ids 
 keep the old names. The how-to rules are 3 short lines per mode (`lRules`, `kRules`).
 
 ## Menu (start screen)
-`index.html` `#menu` (2026-12-07): `.menuTop` (studio line + logo), `.menuMid` (the question +
+`index.html` `#menu` (2026-12-07; 2026-12-09: bigger studio logo with only "presents" under it,
+the disclaimer line removed, `#menuMute` sound button top right sharing `setMuted` with the HUD
+`#muteBtn` via `syncMute()` in main.js): `.menuTop` (studio logo + logo), `.menuMid` (the question +
 `.modes`: two cards side by side, each a hero image, the mode name and one line from
-`playLassoSub` / `playSub`), `.menuBot` (`.menuRow` pills How to play / Install, best line,
-disclaimer). `#menu` has a flag-coloured backdrop (green gradient with a red glow). On screens
+`playLassoSub` / `playSub`), `.menuBot` (`.menuRow` pills How to play / Install, best line). `#menu` has a flag-coloured backdrop (green gradient with a red glow). On screens
 ≤ 560 px wide there is no boxed panel: the three parts fill the screen over that backdrop. Styles: the menu block at the
 end of `css/style.css`. The `tagline` string is only used on the `#quick` screen now.
 

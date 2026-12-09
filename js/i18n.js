@@ -10,7 +10,6 @@ const STRINGS = {
     how: '❓ How to play',
     install: '📲 Install app',
     iosHint: 'On iPhone: tap <b>Share</b> → <b>Add to Home Screen</b> to install.',
-    disclaimer: 'Characters are placeholders. Satire / fan game.',
     best: "Kick 'Em best: {score}",
     noBest: 'No record yet. Be the first guard!',
     howTitle: 'How to play',
@@ -21,7 +20,7 @@ const STRINGS = {
     gotIt: 'Got it',
     pts: 'pts',
     paused: 'Paused', resume: '▶ Resume', quit: 'Quit to menu',
-    presents: 'Caught Studio Bangla presents',
+    presents: 'presents',
     // Kick 'Em "Kick Rush" (PLAN-v4)
     hudTime: 'TIME', hudGotIn: 'GOT IN',
     kStart: "KICK 'EM OUT!", kStartSub: `{n} seconds. Then ${BOSS} comes.`,
@@ -35,7 +34,7 @@ const STRINGS = {
     hlRushLose: `Scored {score} kicking crooks out… then ${BOSS} slipped in! 🦶`,
     sKicked: 'Crooks kicked out', sGotIn: 'Got in', sHasina: BOSS, sHasinaOut: 'Kicked out', sHasinaIn: 'Got in', sHasinaJailed: 'Jailed', sHasinaAway: 'Got away',
     kRules: [
-      '<b>Tap</b> the crooks to kick them out before they cross the border.',
+      '<b>Tap</b> the crooks to kick them out before they cross the border. Any that slip in still count, and the police drag them to jail.',
       `After <b>45 seconds</b> ${BOSS} comes, with everyone still on the map behind her.`,
       '<b>Tap fast</b> to kick her back out and win!',
     ],
@@ -53,7 +52,6 @@ const STRINGS = {
     hlLassoWin: `${BOSS} is behind bars! Case closed. 🔒`,
     hlLasso: 'I put {n} crooks behind bars! 🔒',
     shareTail: 'I scored {score} in No Entry! Can you beat me?',
-    cardKicker: "THEY SAID THEY'RE COMING BACK",
     cardPromo: "They keep saying they're coming back. We keep kicking them out!",
     cardStatsRush: '{caught} crooks kicked out · {gotIn} got in',
     cardStatsLasso: '{locked} jailed · level {level}',
@@ -88,7 +86,7 @@ const STRINGS = {
     ],
     // "Catch 'Em" mode (js/lasso.js)
     playLasso: "CATCH 'EM", playLassoSub: 'Rope them into jail',
-    hudLevel: 'LEVEL', hudLocked: 'JAILED', dirBtn: 'Reverse direction',
+    hudLevel: 'LEVEL', hudLocked: 'JAILED',
     lLevelUp: 'LEVEL {n}!',
     lJail: 'JAIL', lSnapped: 'SNAPPED!', lTapFast: 'TAP TAP!',
     lHint: '👆 Tap a crook to throw the rope',
@@ -98,7 +96,7 @@ const STRINGS = {
     lHowTitle: "🪢 Catch 'Em",
     kHowTitle: "🦶 Kick 'Em",
     lRules: [
-      '<b>Tap</b> a crook to rope them into the jail. Tough ones need <b>fast taps</b>, or the rope snaps.',
+      '<b>Tap</b> a crook: your hero runs into reach and ropes them into the jail. Tough ones need <b>fast taps</b>, or the rope snaps.',
       `After <b>45 seconds</b> ${BOSS} comes, and everyone still on the map lines up behind her.`,
       'Rope her and <b>tap fast</b>. Jail her within 30 seconds to win!',
     ],

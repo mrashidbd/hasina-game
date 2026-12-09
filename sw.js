@@ -1,6 +1,6 @@
 // Service worker: offline-first cache for the whole game.
 // Bump VERSION whenever you deploy changes so players get the update.
-const VERSION = 'kto-v25';
+const VERSION = 'kto-v26';
 const ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,8 @@ const ASSETS = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
+  './assets/fonts/baloo-da-2-bengali.woff2',
+  './assets/fonts/baloo-da-2-latin.woff2',
 ];
 
 // Install: fetch every file fresh from the network (cache: 'reload'), never from the

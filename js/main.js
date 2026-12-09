@@ -17,6 +17,11 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
 };
 
+// The canvas only asks for a web font once it draws with it: load both now so the first
+// Bangla name over a crook isn't drawn in a fallback face.
+document.fonts?.load('700 16px "NE Bangla"', 'ফেরাউন').catch(() => {});
+document.fonts?.load('800 16px "NE Display"', 'A').catch(() => {});
+
 const screens = ['menu', 'heroSelect', 'quick', 'howto', 'pause', 'over'];
 function show(id) {
   for (const s of screens) $(s).classList.toggle('hidden', s !== id);
@@ -239,7 +244,6 @@ $('heroGrid').ondblclick = (e) => {
 // ----- buttons
 $('playBtn').onclick = () => { unlockAudio(); setMode('classic'); renderHeroes(); show('heroSelect'); };
 $('playLassoBtn').onclick = () => { unlockAudio(); setMode('lasso'); renderHeroes(); show('heroSelect'); };
-$('dirBtn').onclick = () => game.reverse?.();
 $('startBtn').onclick = () => play(selectedHero);
 $('againBtn').onclick = () => play(selectedHero);
 $('howBtn').onclick = () => show('howto');
@@ -254,9 +258,10 @@ $('quitBtn').onclick = toMenu;
 $('pauseBtn').onclick = () => { game.pause(); show('pause'); };
 $('resumeBtn').onclick = () => { game.resume(); show(null); };
 
-const muteBtn = $('muteBtn');
-const syncMute = () => { muteBtn.textContent = isMuted() ? '🔇' : '🔊'; };
-muteBtn.onclick = () => { setMuted(!isMuted()); unlockAudio(); syncMute(); };
+// Two sound buttons (HUD + start screen) share one mute state.
+const muteBtns = [$('muteBtn'), $('menuMute')];
+const syncMute = () => { for (const b of muteBtns) b.textContent = isMuted() ? '🔇' : '🔊'; };
+for (const b of muteBtns) b.onclick = () => { setMuted(!isMuted()); unlockAudio(); syncMute(); };
 syncMute();
 
 // ----- share buttons (system sheet / WhatsApp / Facebook / story download)
@@ -310,7 +315,6 @@ $('quickMenu').onclick = () => show('menu');
 
 // keyboard (desktop)
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyR' && game.mode === 'playing') game.reverse?.();
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (game.mode === 'playing') { game.pause(); show('pause'); } else if (game.mode === 'paused') { game.resume(); show(null); }
   }

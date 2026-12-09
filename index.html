@@ -40,7 +40,6 @@
     <div class="stat classicOnly"><small data-i18n="hudGotIn">GOT IN</small><b id="gotIn">0</b></div>
     <div class="stat lassoOnly"><small data-i18n="hudLocked">JAILED</small><b id="locked">0</b></div>
     <div class="mid lassoOnly"><span id="combo"></span><i id="comboBar"></i></div>
-    <button id="dirBtn" class="icon lassoOnly" aria-label="Reverse direction">⇄</button>
     <button id="muteBtn" class="icon" aria-label="Toggle sound">🔊</button>
     <button id="pauseBtn" class="icon" aria-label="Pause">⏸</button>
   </header>
@@ -55,9 +54,10 @@
       <path class="w1" d="M0 60 Q150 10 300 60 T600 60 T900 60 T1200 60 T1500 60 T1800 60 T2100 60 T2400 60 V120 H0 Z"/>
       <path class="w2" d="M0 75 Q150 35 300 75 T600 75 T900 75 T1200 75 T1500 75 T1800 75 T2100 75 T2400 75 V120 H0 Z"/>
     </svg>
+    <button id="menuMute" class="icon menuMute" aria-label="Toggle sound">🔊</button>
     <div class="panel">
       <div class="menuTop">
-        <p class="presents"><img src="icons/studio-logo.webp" alt="" width="320" height="263"><span data-i18n="presents">Caught Studio Bangla presents</span></p>
+        <p class="presents"><img src="icons/studio-logo.webp" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
         <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
         <h1 class="sr" data-i18n="title">No Entry!</h1>
       </div>
@@ -76,7 +76,6 @@
         </div>
         <p id="iosHint" class="hint hidden" data-i18n="iosHint"></p>
         <p id="bestLine" class="best"></p>
-        <p class="hint" data-i18n="disclaimer"></p>
       </div>
     </div>
   </section>
@@ -93,7 +92,7 @@
   <!-- Instant play / challenge link (?play= / ?c=&k=&m=) -->
   <section id="quick" class="screen hidden">
     <div class="panel">
-      <p class="presents"><img src="icons/studio-logo.webp" alt="" width="320" height="263"><span data-i18n="presents">Caught Studio Bangla presents</span></p>
+      <p class="presents"><img src="icons/studio-logo.webp" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
       <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
       <h1 class="sr" data-i18n="title"></h1>
       <p id="quickText" class="tag"></p>

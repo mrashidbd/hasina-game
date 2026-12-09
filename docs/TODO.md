@@ -3,6 +3,12 @@
 Keep this current: remove items when done (and note them in CHANGELOG.md), add bugs
 you notice but don't fix. The longer feature wishlist is in README.md → "Roadmap / ideas".
 
+## Open from 2026-12-09
+- [ ] Share cards show one scene per mode whatever the outcome; a "she got away" / "she got in"
+      scene for lost runs would fit better (Flow, `assets/share/`).
+- [ ] Kick 'Em: with many crooks getting in, up to 6 officers crowd around the jail; check on a
+      real phone whether it reads well or `CONFIG.police.max` should be lower.
+
 ## Repo / deploy
 - [x] `main` branch created and pushed (2026-11-09).
 - [x] GitHub Pages removed (2026-12-07, user request): site deleted, workflow disabled on

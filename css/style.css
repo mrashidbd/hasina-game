@@ -1,3 +1,17 @@
+/* Bangla text (the character nicknames) in Baloo Da 2 (SIL OFL, assets/fonts/OFL.txt). The family only covers
+   the Bengali range, so it can lead every font stack: Latin text falls through to the next font. */
+@font-face {
+  font-family: 'NE Bangla'; font-style: normal; font-weight: 400 800; font-display: swap;
+  src: url(../assets/fonts/baloo-da-2-bengali.woff2) format('woff2');
+  unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1;
+}
+/* Display face for titles, buttons and big numbers (same family, Latin part). */
+@font-face {
+  font-family: 'NE Display'; font-style: normal; font-weight: 400 800; font-display: swap;
+  src: url(../assets/fonts/baloo-da-2-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --green: #0f6a45;
   --red: #f42a41;
@@ -11,8 +25,8 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
-  margin: 0; height: 100%; overflow: hidden; background: #2b2633; color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  margin: 0; height: 100%; overflow: hidden; background: #3d3228; color: var(--ink);
+  font-family: 'NE Bangla', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   user-select: none; -webkit-user-select: none; overscroll-behavior: none;
 }
 canvas#game { position: fixed; inset: 0; display: block; touch-action: none; }
@@ -69,9 +83,10 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 .panel.scroll { overflow-y: auto; text-align: left; }
 .logo { font-size: 52px; line-height: 1; }
 /* "Caught Studio Bangla presents": the studio logo has black letters, so it gets a white rim on the dark panel. */
-.presents { margin: -6px 0 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
-.presents img { width: 64px; height: auto; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+/* The studio logo carries the studio's name, so only "presents" is written under it. */
+.presents { margin: -6px 0 0; display: flex; flex-direction: column; align-items: center; gap: 0;
+  font-family: 'NE Display', system-ui, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .32em; text-transform: lowercase; opacity: .92; }
+.presents img { width: min(132px, 34vw); height: auto; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 4px 8px rgba(0,0,0,.4)); }
 /* The logo carries the game name; the h1 stays for screen readers. */
 .logoImg { display: block; width: min(250px, 62%); height: auto; margin: -6px auto -2px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -149,8 +164,8 @@ kbd { background: rgba(255,255,255,.12); border-radius: 4px; padding: 0 5px; fon
   .panel { padding: 16px; gap: 7px; }
   .logo { font-size: 36px; }
   .logoImg { width: min(150px, 40%); }
-  .presents { flex-direction: row; justify-content: center; gap: 8px; font-size: 10px; }
-  .presents img { width: 34px; }
+  .presents { font-size: 11px; }
+  .presents img { width: 92px; }
   .panel button { padding: 10px; }
   .bigscore { font-size: 42px; }
   .headline { font-size: 18px; }
@@ -168,6 +183,9 @@ body[data-mode="lasso"] .classicOnly, body[data-mode="lasso"] #hud .classicOnly 
 #menu { background:
   radial-gradient(circle at 50% 27%, rgba(244,42,65,.34) 0, rgba(244,42,65,.12) 24%, transparent 44%),
   linear-gradient(180deg, rgba(9,58,40,.93), rgba(4,16,12,.96)); }
+/* sound on/off on the start screen, top right (same state as the HUD button) */
+.menuMute { position: absolute; z-index: 3; top: calc(10px + var(--safe-t)); right: 12px; width: 44px; height: 44px; border-radius: 14px;
+  border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 20px; padding: 0; }
 .menuTop, .menuMid, .menuBot { display: flex; flex-direction: column; gap: 10px; }
 .menuBot { gap: 6px; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -216,4 +234,11 @@ body[data-mode="lasso"] .classicOnly, body[data-mode="lasso"] #hud .classicOnly 
 @media (prefers-reduced-motion: reduce) { .btnIcon, .panel button.big::after, #menu .logoImg, .motes i, .waves path { animation: none; } }
 @media (max-width: 400px) { #hud { gap: 8px; } #hud .stat b { font-size: 19px; } #hud .icon { width: 38px; height: 38px; } }
 /* Phones: no room for the combo in the HUD row, so it sits right under it, on the right. */
-@media (max-width: 480px) { #hud { position: fixed; } #hud .mid { position: absolute; right: 12px; top: 100%; margin-top: -4px; align-items: flex-end; white-space: nowrap; } body[data-mode="lasso"] #dirBtn { margin-left: auto; } body[data-mode="lasso"] #muteBtn { margin-left: 0; } }
+@media (max-width: 480px) { #hud { position: fixed; } #hud .mid { position: absolute; right: 12px; top: 100%; margin-top: -4px; align-items: flex-end; white-space: nowrap; } }
+
+/* ---------- Display type (design pass 2026-12-09): titles, buttons and big numbers in the rounded Baloo face ---------- */
+h1, h2, h3, .panel button, .bigscore, .headline, #hud .stat b, #combo, .presents {
+  font-family: 'NE Bangla', 'NE Display', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+h2, .panel button.big { letter-spacing: .01em; }
+#hud .stat b { font-weight: 800; }

@@ -3,6 +3,37 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-09 — Police + jail in Kick 'Em, hero without laps in Catch 'Em, Bangla font, new share cards, design pass; SW kto-v26
+User requests after playing the live build.
+- **Kick 'Em: jail at Dhaka + police.** The jail (moved from `lasso.js` into `Game`) now stands
+  in the centre in Kick 'Em too. A crook that gets in still counts as GOT IN (user decision), then
+  leaves play: a police officer runs out of the jail, grabs him and drags him in (`captives`,
+  `police`, `CONFIG.police`; at most 6 officers). New character art `POLICE`
+  (`assets/heroes/police/`: master, 8-frame run, 4-frame drag; Google Flow, "KTO sprites v3").
+  `tools/build-frames.mjs` learned the `drag` anim and per-id grids (`HERO_GRID`: police run is 4×2).
+- **Catch 'Em: no orbit.** The hero starts beside the jail and idles (stand, a few steps, stand).
+  A tap: he runs only as far as needed to get the crook in reach, throws, cheers after a lockup,
+  then idles **where he is** (user decision: no walk back). The ⇄ button and the R key are gone.
+  On phones the start spot is pushed clear of the jail.
+- **Bangla font:** Baloo Da 2 (SIL OFL) bundled in `assets/fonts/` for every Bangla name (page,
+  canvas, share cards) and its Latin cut as the display face for titles, buttons and big numbers.
+- **Share cards:** each mode has its own painted scene (Flow): Kick 'Em = the student hero's
+  flying kick sending Hasina off with her suitcase; Catch 'Em = the farmer with Hasina roped in a
+  jail cell. Cards put the scene behind the logo, a mode pill, the headline and the score;
+  `icons/og-image.jpg` rebuilt from the Kick 'Em scene. The "THEY SAID THEY'RE COMING BACK"
+  kicker is gone.
+- **Start screen:** the studio logo is much bigger with only "presents" under it (the logo already
+  says Caught Studio Bangla), a 🔊 sound button top right, and the "Characters are
+  placeholders…" line removed.
+- **Design pass (colours):** the land around Bangladesh was a dull purple-grey on which the
+  crooks' dark suits disappeared; it is now a warm earth tone, the sea a livelier teal, the page
+  background to match. Rounded display type on headings, buttons and the HUD numbers.
+- How-to rule lines mention the police and the hero running into reach.
+- The bulk of the gameplay code was done by a Claude subagent (the GLM coder was at its usage
+  limit); reviewed and tested headless (muted) in both modes.
+- Not checked: a real phone; the Catch 'Em lose card still shows the jailed-Hasina scene (it is
+  the mode's picture, not the outcome).
+
 ## 2026-12-08 — Live on game.caughtstudiobangla.com
 The user gave the new home: the subdomain `game.caughtstudiobangla.com` on their cPanel hosting.
 - The kto-v25 build (everything in the 2026-12-07 entry) was uploaded and is live at

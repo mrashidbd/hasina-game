@@ -74,8 +74,10 @@ One run is about a minute and always ends with Hasina. Numbers are in `CONFIG.ru
 2. **Act 1, the rush (45 s).** Crooks climb out of **holes** outside the India-facing border
    (west, north, east), faster and faster: one every 1.0 s at the start, every 0.38 s at the end.
    **Tap** one and the hero kicks it back out. A small leader takes 1 kick, a senior leader 3.
-3. A crook who walks into Bangladesh is not a lost life. He is only counted (HUD "GOT IN") and
-   you miss his point.
+3. A crook who walks into Bangladesh is not a lost life. He is only counted (HUD "GOT IN"); then a
+   **police officer** runs out of the **jail at Dhaka** (centre of the map), grabs him and drags him
+   into it (the jail sign counts them; up to 6 officers at once, `CONFIG.police`). He is out of play
+   and can't join her gang. You only miss his point.
 4. **Act 2, the finale.** At 0:00 Hasina's hole opens at once, with no announcement. The crooks
    **still on the map** at that moment become her gang (up to 8; any more run off, neither
    scored nor "got in"): they run (3 map units/s) to their places behind her hole, two abreast.
@@ -162,12 +164,14 @@ A second mode, picked on the menu (code: `js/lasso.js`, numbers: `CONFIG.lasso`,
 
 - The crooks **lurk outside Bangladesh** on Indian land. Senior leaders move fast and
   erratically.
-- Your hero **circles the jail at Dhaka**; ⇄ (or <kbd>R</kbd>) reverses the direction.
+- Your hero **starts beside the jail at Dhaka** and just idles there: stands, takes a few
+  steps, stands again (no more laps around the jail, and no ⇄ button, since 2026-12-09).
 - **Tap a crook (or a spot)**:
   - within reach (3 map units ≈ 300 km, the faint ring) the rope flies at once and homes in
     on the crook;
-  - out of reach, the hero runs over until it is in reach, throws, then goes back to
-    circling.
+  - out of reach, the hero runs only as far as needed to get it in reach, then throws. A new
+    tap during the run changes the target.
+  - After a lockup he **cheers on the spot**, then idles **where he stands** (no walk back).
 - 1-kick crooks are pulled in at once. Tougher ones fill a **tug meter** while you tap fast;
   if it empties, the rope snaps, the crook runs off and you **lose points** (the crook's own
   points; 200 for Hasina). Keep tapping: after 0.8 s without a tap the meter drains 3× faster.
@@ -207,10 +211,11 @@ Charge, the Sweep button and the between-wave upgrades went on 2026-11-12), to k
 easy to pick up.
 
 ## Start screen and how-to
-- The start screen is built for phones: the studio line and logo on top, the question, then the
-  two modes **side by side** as cards (a hero picture, the mode name and one line: "Rope them
-  into jail" / "Kick them back out"), and a row with How to play / Install, the best scores and
-  the disclaimer. On screens up to 560 px wide it fills the whole screen over a flag-coloured
+- The start screen is built for phones: the big Caught Studio Bangla logo with "presents" under
+  it, the game logo, the question, then the two modes **side by side** as cards (a hero picture,
+  the mode name and one line: "Rope them into jail" / "Kick them back out"), and a row with
+  How to play / Install and the best scores. A 🔊 button top right turns the sound on/off (the
+  same setting as the in-game button). On screens up to 560 px wide it fills the whole screen over a flag-coloured
   backdrop instead of sitting in a box. The tagline is no longer shown there (only on the
   quick-play screen of shared links).
 - The how-to screen has 3 short rule lines per mode (`lRules`, `kRules` in `js/i18n.js`) and the

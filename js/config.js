@@ -81,6 +81,14 @@ export const CONFIG = {
     winBonus: 25, // score for kicking Hasina out
     stars: [40, 70, 100], // score for 1 / 2 / 3 stars
   },
+  // Kick 'Em police: a crook that gets in is fetched from the jail at Dhaka.
+  police: {
+    runSpeed: 2.2, // map units/s, an officer running out to a captive
+    dragSpeed: 1.3, // map units/s, walking back to the jail with the captive
+    holdDx: 0.12, // map units, the captive is held this far behind the officer
+    max: 6, // officers out at once; more captives wait at their spot
+    sizePx: 46, // px, officer sprite/emoji size
+  },
   // (Old wave rules, kept until the Kick Rush rework is approved.)
   scoring: {
     comboWindow: 1.5, // s, window between catches to keep a combo
@@ -122,7 +130,8 @@ export const CONFIG = {
       emerge: { loop: false },           // driven by climb progress, not time
       // heroes (assets/heroes/<id>/<anim>-strip.webp)
       kick: { loop: false },             // driven by kick progress, not time
-      run: { fps: 12, loop: true },      // fps, orbit/chase run cycle
+      run: { fps: 12, loop: true },      // fps, chase/idle-walk run cycle (also the police)
+      drag: { fps: 9, loop: true },      // fps, police officer dragging a crook to the jail
       throw: { loop: false },            // driven by rope-throw progress, not time
       pull: { fps: 9, loop: true },      // fps, hand-over-hand reel cycle
       cheer: { fps: 6, loop: true },     // fps, victory bounce after a lockup
@@ -146,13 +155,16 @@ export const CONFIG = {
   // "Rope 'Em!" mode (js/lasso.js). Map units: 1 ≈ 100 km. See docs/PLAN-lasso.md.
   lasso: {
     // hero
-    orbitRadius: 0.55,     // map units, hero circles Dhaka at this radius
-    orbitLapTime: 10,      // s per lap
-    heroRunSpeed: 1.8,     // map units/s while chasing / returning
+    heroStartDx: 0.45,     // map units, the hero starts at least this far right of Dhaka (more on phones: never on the jail)
+    heroStartDy: 0.15,     // map units, ...and this far below it
+    idleStand: [1.2, 2.5], // s, standing still between two idle steps (random in range)
+    idlePace: 0.12,        // map units, idle steps stay within this distance of where he stopped
+    idleWalkSpeed: 0.35,   // map units/s, idle stroll
+    heroRunSpeed: 1.8,     // map units/s while chasing
     heroSizePx: 56,        // px
     cheerTime: 0.6,        // s
     // rope
-    ropeRange: 3.0,        // map units (covers Bangladesh from the orbit)
+    ropeRange: 3.0,        // map units (covers most of Bangladesh from Dhaka)
     ropeSpeed: 8,          // map units/s
     loopRadius: 0.3,       // map units
     homing: true,          // loop follows a tapped crook while flying
