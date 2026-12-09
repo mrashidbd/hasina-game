@@ -47,7 +47,7 @@ const STRINGS = {
     lFinale: `${BOSS} IS HERE!`, lFinaleSub: 'Forget the rest. Rope her!',
     lHolderOff: 'LOST GRIP +{n}', lFinaleGone: 'She got away!',
     record: '🏆 NEW RECORD!',
-    again: '↻ Play again', menu: 'Menu',
+    again: '↻ Play again', menu: 'Menu', back: '‹ Back',
     // Share loop (js/share.js): headline, share buttons, challenge links.
     hlLassoWin: `${BOSS} is behind bars! Case closed. 🔒`,
     hlLasso: 'I put {n} crooks behind bars! 🔒',

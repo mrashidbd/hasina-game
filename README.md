@@ -31,7 +31,7 @@ tools/deploy.sh
 
 It packs `index.html`, `css/`, `js/`, `assets/`, `icons/`, `sw.js` and the manifest and unpacks
 them over SSH into the subdomain's folder (the SSH host alias is set once with
-`git config deploy.host <alias>`). Bump `VERSION` in `sw.js` first. GitHub Pages was removed on 2026-12-07; a push
+`git config deploy.host <alias>`). Run `node tools/set-version.mjs` first (new build name for the cache busting; the deploy script refuses a build that is already live). GitHub Pages was removed on 2026-12-07; a push
 to `main` only updates the code repository.
 
 It is a plain static site: copy the folder to any static host that serves HTTPS. All paths are
@@ -40,7 +40,9 @@ relative, so it works at the root of a domain or in a sub-folder.
 When the new address is known, change `CONFIG.share.url` in `js/config.js` and the `og:url`,
 `og:image` and `twitter:image` tags in `index.html` (they still point at the old address).
 
-When you ship changes, bump `VERSION` in `sw.js` so installed players get the update.
+When you ship changes, run `node tools/set-version.mjs`: it gives the release a new build name
+(`js/version.js`) and puts it on every file URL (`?v=`), so browsers, the host's cache and installed
+players all fetch the new files.
 
 ## Project layout
 
@@ -164,7 +166,7 @@ A second mode, picked on the menu (code: `js/lasso.js`, numbers: `CONFIG.lasso`,
 
 - The crooks **lurk outside Bangladesh** on Indian land. Senior leaders move fast and
   erratically.
-- Your hero **starts beside the jail at Dhaka** and just idles there: stands, takes a few
+- Your hero **starts on top of the jail at Dhaka** and just idles there: stands, takes a few
   steps, stands again (no more laps around the jail, and no ⇄ button, since 2026-12-09).
 - **Tap a crook (or a spot)**:
   - within reach (3 map units ≈ 300 km, the faint ring) the rope flies at once and homes in

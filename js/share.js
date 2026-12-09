@@ -2,6 +2,7 @@
 // and a drawn share card (PNG) that goes through the system share sheet,
 // WhatsApp/Facebook or a plain download. All card sizes scale from min(w,h).
 import { CONFIG } from './config.js';
+import { bust } from './version.js';
 import { t, fmt } from './i18n.js';
 import { getSprite } from './assets.js';
 import { EMOJI_FONT } from './game.js';
@@ -198,9 +199,9 @@ function drawCharacters(ctx, cx, cy, u, heroDef, lassoWin) {
 
 // The game logo (icons/logo.webp). Cards fall back to the text title until it has loaded.
 const LOGO = typeof Image === 'undefined' ? null : new Image();
-if (LOGO) LOGO.src = 'icons/logo.webp';
+if (LOGO) LOGO.src = bust('icons/logo.webp');
 const STUDIO = typeof Image === 'undefined' ? null : new Image();
-if (STUDIO) STUDIO.src = 'icons/studio-logo.webp';
+if (STUDIO) STUDIO.src = bust('icons/studio-logo.webp');
 const logoReady = () => !!(LOGO && LOGO.complete && LOGO.naturalWidth);
 
 /** Logo of height `hgt`, centred on cx with its top at `top`. */
@@ -298,7 +299,7 @@ function drawFooter(ctx, cx, h, u) {
 const ART_FILES = { classic: 'assets/share/kick.webp', lasso: 'assets/share/catch.webp' };
 const ART = {};
 if (typeof Image !== 'undefined') {
-  for (const [mode, src] of Object.entries(ART_FILES)) { ART[mode] = new Image(); ART[mode].src = src; }
+  for (const [mode, src] of Object.entries(ART_FILES)) { ART[mode] = new Image(); ART[mode].src = bust(src); }
 }
 const artFor = (mode) => {
   const img = ART[mode === 'lasso' ? 'lasso' : 'classic'];

@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { CHARACTERS } from './data/enemies.js';
 import { HEROES, POLICE } from './data/heroes.js';
 import { ASSET_FILES } from './data/asset-manifest.js';
+import { bust } from './version.js';
 
 const known = new Set(ASSET_FILES);
 const cache = new Map(); // path -> HTMLImageElement
@@ -33,7 +34,7 @@ export function preloadImages(onLoad) {
       if (!path || !known.has(path) || cache.has(path)) continue;
       const img = new Image();
       if (onLoad) img.onload = onLoad;
-      img.src = path;
+      img.src = bust(path);
       cache.set(path, img);
     }
   }
@@ -52,7 +53,7 @@ export function getSprite(def, pose) {
     let img = cache.get(path);
     if (!img) {
       img = new Image();
-      img.src = path;
+      img.src = bust(path);
       cache.set(path, img);
     }
     if (img.complete && img.naturalWidth > 0) return img;
@@ -70,7 +71,7 @@ function stripFrame(path, frameOf) {
   let img = cache.get(path);
   if (!img) {
     img = new Image();
-    img.src = path;
+    img.src = bust(path);
     cache.set(path, img);
   }
   if (!img.complete || img.naturalWidth <= 0) return null;

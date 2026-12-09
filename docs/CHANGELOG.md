@@ -3,6 +3,22 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-09 (later) — Cache busting, Back on hero select, hero on the jail, moving farmer on the menu; build kto-v27
+- **Cache busting:** new `js/version.js` (`BUILD`, `bust()`). Every file URL carries `?v=<BUILD>`
+  (HTML, CSS fonts, manifest icons, and sprites/sounds/card art loaded from JS), the service worker
+  is registered as `sw.js?v=<BUILD>` and caches under that name, matching files by exact URL. So a
+  release is never served from an old cache, including the host's 7-day image cache.
+  `node tools/set-version.mjs` bumps the build everywhere; `tools/deploy.sh` now refuses to upload
+  a build that is already live. Tested headless: v27 → v28 lands in one visit.
+- **Hero select → Back:** a "‹ Back" button under Start, plus Escape and the phone's back gesture
+  (the picker pushes a history entry), all return to the start screen.
+- **Catch 'Em:** the hero starts standing on the jail roof (`heroRoofFeet`, replaces
+  `heroStartDx/Dy`); idle steps are sideways only so he stays up there until the first tap, and a
+  resize puts him back on the roof until then.
+- **Start screen:** the Catch 'Em farmer now plays his 4-frame rope-throw animation (CSS sprite of
+  `throw-strip.webp`) instead of only swaying, so both cards move.
+- `og:image:alt` said a farmer kicks Hasina; the picture shows the student (fixed).
+
 ## 2026-12-09 — Police + jail in Kick 'Em, hero without laps in Catch 'Em, Bangla font, new share cards, design pass; SW kto-v26
 User requests after playing the live build.
 - **Kick 'Em: jail at Dhaka + police.** The jail (moved from `lasso.js` into `Game`) now stands

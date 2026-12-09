@@ -1,5 +1,6 @@
 // Tiny synthesized sound effects (no audio files needed unless the manifest
 // lists one) plus looping music tracks.
+import { bust } from './version.js';
 import { SOUNDS, REACT_IDS, OWN_CLIPS } from './data/sounds.js';
 import { ASSET_FILES } from './data/asset-manifest.js';
 import { CONFIG } from './config.js';
@@ -106,7 +107,7 @@ export async function preloadSounds() {
     if (!file || buffers.has(id) || loading.has(id)) continue;
     loading.add(id);
     try {
-      const res = await fetch(file);
+      const res = await fetch(bust(file));
       if (!res.ok) continue;
       const data = await res.arrayBuffer();
       const buf = await ctx.decodeAudioData(data);

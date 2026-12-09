@@ -261,7 +261,9 @@ Movement: head to `(tx,ty)`; within 0.03 switch `phase = 1` and head to `DHAKA`.
 
 ## Heroes, kicks and fleeing
 - Menu ▶ PLAY → `#heroSelect` (main.js `renderHeroes`), choice saved in `kto-hero`;
-  "Play again" reuses it. `game.start(heroId)`.
+  "Play again" reuses it. `game.start(heroId)`. Back to the menu (2026-12-09): `#heroBackBtn`,
+  Escape, or the phone's back gesture: `show('heroSelect')` pushes a history entry, `heroBack()`
+  goes `history.back()` and the `popstate` handler calls `toMenu()`.
 - Every successful hit calls `spawnKick(e, heroId)`: pushes `{hero, x, y, dirX, dirY, t, life}`
   to `this.kicks` (screen px), placed behind the intruder (against the flee direction) by
   `rpx(r) + CONFIG.kick.heroOffsetPx`, and plays the hero's sound (`HEROES[id].sound || 'kick'`).
@@ -320,10 +322,12 @@ Tunables: `CONFIG.lasso`; first design in `docs/PLAN-lasso.md` (its sneak-ins, l
   (`turnTier3/2/Main`); speed comes from `lurkSpeed(def)` (tier 2 and Hasina are fast).
   Spawns go through `warn()` → `spawnPoint()`, up to a level-based cap.
 - **Hero** (no orbit since 2026-12-09): `hx, hy` (map units), `heroState: 'idle' | 'chase'`,
-  `chaseTarget` (a crook or a point). Start: right of the jail, at least `heroStartDx` from DHAKA
-  and never on the jail (its minimum px width counts on phones). `goIdle()` sets the anchor
+  `chaseTarget` (a crook or a point). Start (2026-12-09): standing on the jail's roof,
+  `heroStartSpot()` (feet at `heroRoofFeet` of the jail height from its top; worked out in px
+  because the jail has a minimum px size, then turned into map units). `onRoof` stays true until
+  his first run, so `resize()` puts him back on the resized roof. `goIdle()` sets the anchor
   `anchorX/Y` to where he stands; idle = stand `idleStand` s (ready still + 2 px breathing bob),
-  stroll within `idlePace` at `idleWalkSpeed`, repeat. `onPointer`: in `ropeRange` →
+  step sideways within `idlePace` at `idleWalkSpeed` (never up/down, so he stays on the roof), repeat. `onPointer`: in `ropeRange` →
   `throwRope(target)`, else chase (`heroRunSpeed`) only until it is in reach, then throw; a new tap
   retargets, a tap cancels the cheer. While `rope` is set he stands still; afterwards he cheers on
   the spot after a lockup and goes idle where he is (no return trip). `clampHero()` keeps him on
@@ -478,14 +482,30 @@ keep the old names. The how-to rules are 3 short lines per mode (`lRules`, `kRul
 `index.html` `#menu` (2026-12-07; 2026-12-09: bigger studio logo with only "presents" under it,
 the disclaimer line removed, `#menuMute` sound button top right sharing `setMuted` with the HUD
 `#muteBtn` via `syncMute()` in main.js): `.menuTop` (studio logo + logo), `.menuMid` (the question +
-`.modes`: two cards side by side, each a hero image, the mode name and one line from
+`.modes`: two cards side by side, each a hero image (Catch 'Em: the farmer's 4-frame
+`throw-strip.webp` as a CSS sprite, `.btnIcon.throwAnim` + `@keyframes throwFrames`, plus the sway;
+Kick 'Em: the kick still with `iconKick`), the mode name and one line from
 `playLassoSub` / `playSub`), `.menuBot` (`.menuRow` pills How to play / Install, best line). `#menu` has a flag-coloured backdrop (green gradient with a red glow). On screens
 ≤ 560 px wide there is no boxed panel: the three parts fill the screen over that backdrop. Styles: the menu block at the
 end of `css/style.css`. The `tagline` string is only used on the `#quick` screen now.
 
 ## PWA
-- `sw.js`: precaches `ASSETS` on install under cache name `VERSION`, deletes other
-  caches on activate, serves same-origin GETs stale-while-revalidate.
+- **Build name + cache busting (2026-12-09):** `js/version.js` exports `BUILD` (e.g. `kto-v27`)
+  and `bust(url)`. Every file the game loads carries `?v=<BUILD>`: the `src`/`href`s in
+  `index.html` (CSS, `main.js`, logos, menu art, icons, manifest), the font `url()`s in the CSS, the
+  manifest icons, and at runtime `assets.js` (sprites/strips), `audio.js` (sound fetches) and
+  `share.js` (logos, card scenes). So a new build never comes from an old cache: not the
+  browser's, not the host's (which keeps images 7 days), not the SW's (it matches files by exact
+  URL; only page navigations ignore the query, for `?c=`/`?play=` links). The JS modules import
+  each other without a query; they are served `no-cache` by the host and replaced with the SW
+  cache. **`node tools/set-version.mjs`** bumps `BUILD` and rewrites every `kto-vNN` tag in
+  `index.html`, `css/style.css`, `manifest.webmanifest` and `sw.js`; **`tools/deploy.sh` refuses
+  to upload a build that is already live** (it reads the live `js/version.js`; `FORCE=1` skips).
+  `main.js` registers `sw.js?v=<BUILD>`. Tested headless: v27 live, bump to v28, one visit → page,
+  CSS URL, cache name and SW all on v28.
+- `sw.js`: precaches `ASSETS` on install under cache name `VERSION` (= the build; `versioned()`
+  says which entries are precached with `?v=`), deletes other caches on activate, serves
+  same-origin GETs stale-while-revalidate.
 - **Instant updates (2026-11-19):** install fetches with `cache: 'reload'` and the background
   refresh with `cache: 'no-cache'` (a static host may let browsers keep files for minutes; GitHub Pages, the host until 2026-12-07, did ~10 min, which could
   otherwise put old files into a new version's cache). `skipWaiting` + `clients.claim`; when the
@@ -493,7 +513,7 @@ end of `css/style.css`. The `tagline` string is only used on the `#quick` screen
   reaches pages still running old code). `main.js` registers with `updateViaCache: 'none'`, calls
   `reg.update()` on every load, and reloads once on `controllerchange` (not on a first install).
   Tested headless (chromium headless shell): v16 → v17 deploy, one visit → the page reloads
-  itself ~1 s later on the new build. Still bump `VERSION` for every shipped change.
+  itself ~1 s later on the new build. Every shipped change needs a new build (`set-version.mjs`).
 - Manifest: fullscreen, any orientation, icons in `icons/`.
 - Logo: `icons/logo.webp` (menu `<img class="logoImg">`, and `drawLogo` on share cards, with the text
   title as fallback). It and the app icons come from `tools/build-logo.mjs` (magenta-keyed Flow render).

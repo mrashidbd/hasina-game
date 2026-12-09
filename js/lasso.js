@@ -59,11 +59,11 @@ export class LassoGame extends Game {
     this.yanks = []; // crooks flying into the jail: { def, type, x0, y0, t }
     // hero
     this.heroFacing = 1;
-    // hero position in map units: just right of the jail. The jail has a minimum width in px, so on a
-    // phone (small map scale) the map-unit offset alone would put him on top of it.
-    const clear = this.s ? (this.jailBox().w / 2 + L.heroSizePx * 0.55) / this.s : 0;
-    this.hx = DHAKA[0] + Math.max(L.heroStartDx, clear);
-    this.hy = DHAKA[1] + L.heroStartDy;
+    // hero position in map units: standing on the jail's roof (user request 2026-12-09)
+    const spot = this.heroStartSpot();
+    this.hx = spot.x;
+    this.hy = spot.y;
+    this.onRoof = true; // until his first run: a resize puts him back on the (resized) roof
     this.chaseTarget = null; // a crook object, or a fixed { x, y } point
     this.goIdle(); // heroState 'idle' | 'chase'
     this.cheerT = 0;
@@ -432,6 +432,27 @@ export class LassoGame extends Game {
   }
 
   /** Stop where he stands and pace about there (after a rope, at the start of a run). */
+  /**
+   * The start spot: feet on the jail's roof. The jail is sized in px (it has a minimum width), so
+   * the spot is worked out on screen and turned back into map units.
+   */
+  heroStartSpot() {
+    if (!this.s) return { x: DHAKA[0], y: DHAKA[1] };
+    const { h } = this.jailBox();
+    const feetPx = -h / 2 + h * L.heroRoofFeet; // from the jail's centre: the roof line
+    const halfPx = L.heroSizePx * 0.46; // the hero's position is his frame centre; his feet are this far below
+    return { x: DHAKA[0], y: DHAKA[1] + (feetPx - halfPx) / this.s };
+  }
+
+  resize() {
+    super.resize();
+    if (!this.onRoof || this.rope) return;
+    const spot = this.heroStartSpot();
+    this.hx = this.anchorX = spot.x;
+    this.hy = this.anchorY = spot.y;
+    this.idleTo = null;
+  }
+
   goIdle() {
     this.heroState = 'idle';
     this.chaseTarget = null;
@@ -475,9 +496,8 @@ export class LassoGame extends Game {
     if (!this.idleTo) {
       this.idleT -= dt;
       if (this.idleT > 0) return;
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * L.idlePace; // uniform over the disc
-      this.idleTo = this.clampHero(this.anchorX + Math.cos(a) * r, this.anchorY + Math.sin(a) * r);
+      // sideways only: on the jail roof (or anywhere) he paces, he never drifts up or down
+      this.idleTo = this.clampHero(this.anchorX + rand(-1, 1) * L.idlePace, this.anchorY);
       return;
     }
     const p = this.idleTo;
@@ -815,7 +835,7 @@ export class LassoGame extends Game {
     }
     if (!target) target = { x: (px - this.ox) / this.s, y: (py - this.oy) / this.s };
     if (Math.hypot(target.x - this.hx, target.y - this.hy) <= L.ropeRange) this.throwRope(target);
-    else { this.chaseTarget = target; this.heroState = 'chase'; } // out of reach: run there first
+    else { this.chaseTarget = target; this.heroState = 'chase'; this.onRoof = false; } // out of reach: run there first
   }
 
   /** True when the tap lands on, or right beside, a member of the line. */

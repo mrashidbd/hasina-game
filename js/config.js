@@ -155,8 +155,7 @@ export const CONFIG = {
   // "Rope 'Em!" mode (js/lasso.js). Map units: 1 ≈ 100 km. See docs/PLAN-lasso.md.
   lasso: {
     // hero
-    heroStartDx: 0.45,     // map units, the hero starts at least this far right of Dhaka (more on phones: never on the jail)
-    heroStartDy: 0.15,     // map units, ...and this far below it
+    heroRoofFeet: 0.06,    // 0–1 of the jail's height from its top: the hero starts standing on the roof here
     idleStand: [1.2, 2.5], // s, standing still between two idle steps (random in range)
     idlePace: 0.12,        // map units, idle steps stay within this distance of where he stopped
     idleWalkSpeed: 0.35,   // map units/s, idle stroll

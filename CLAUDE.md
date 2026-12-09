@@ -65,7 +65,7 @@ of `/mnt/c/Windows/Fonts/Nirmala.ttc` before running `tools/cdp.mjs`.
 | `css/style.css` | Styling, responsive, safe-area insets |
 | `js/main.js` | UI glue: screen switching, HUD updates, high score (`localStorage`), game-over/share buttons, `?c=`/`?play=` links (`#quick` screen), keyboard, PWA install, SW registration, renders how-to tables from data |
 | `js/game.js` | `Game` class = engine + Kick 'Em rules (`CONFIG.rush`: 45 s clock, then Hasina at once with the crooks still on the map as her gang): spawning, movement, input, scoring, rendering, main loop |
-| `js/lasso.js` | `LassoGame extends Game`: the "Catch 'Em" mode (lurkers outside BD, hero idles beside the jail, runs into reach on a tap, rope, jail, 45 s clock `rushTime` → Hasina finale: line-up + tug of war; jailed = win, not jailed in `mainStay` 30 s = lost). No sneak-ins, lives or power-ups. Tunables `CONFIG.lasso` (+ `.finale`); design history `docs/PLAN-lasso.md`, `docs/PLAN-v4.md` §5 (both older than the 2026-12-07 rules) |
+| `js/lasso.js` | `LassoGame extends Game`: the "Catch 'Em" mode (lurkers outside BD, hero starts on the jail roof and idles, runs into reach on a tap, rope, jail, 45 s clock `rushTime` → Hasina finale: line-up + tug of war; jailed = win, not jailed in `mainStay` 30 s = lost). No sneak-ins, lives or power-ups. Tunables `CONFIG.lasso` (+ `.finale`); design history `docs/PLAN-lasso.md`, `docs/PLAN-v4.md` §5 (both older than the 2026-12-07 rules) |
 | `js/config.js` | **`CONFIG`: every global tunable** (layout, spawn, waves, scoring, input, combat, kick, sprites, audio, fun, lasso, rush, share) with units |
 | `js/data/enemies.js` | **Roster + per-character balance**: `TIERS`, `CHARACTERS` (stats, behaviours, `sprites`, `sound`, `clips`), `MAIN_ID` (power-ups were removed 2026-12-07) |
 | `js/data/heroes.js` | `HEROES`: the 4 self characters (sprites/sound), plus `POLICE` (Kick 'Em jail officer, not in the picker; art `assets/heroes/police/`, run + drag strips) |
@@ -91,7 +91,9 @@ of `/mnt/c/Windows/Fonts/Nirmala.ttc` before running `tools/cdp.mjs`.
 | `tools/build-map.mjs` | Node script: Natural Earth GeoJSON → `js/data/map-bd.js` (+ optional preview SVG). See `tools/README.md` |
 | `js/i18n.js` | All UI strings (`en` only), `t(key, vars)`, `fmt(n)`. `char.*` = the Bangla nicknames shown in the game; `BOSS` = Hasina's, used inside sentences. How-to rules: `lRules`, `kRules` (3 short lines each) |
 | `js/audio.js` | `sfx.*` sound effects, mute state, Hasina's voice: `playTaunt` (3 lines, once each), `playFinalLine` (her last line, then the ending sound), `resetTaunts`, `hushTaunts` |
-| `sw.js` | Service worker; `VERSION` + `ASSETS` list |
+| `sw.js` | Service worker; `VERSION` (= the build, kept in sync by `set-version.mjs`) + `ASSETS` list |
+| `js/version.js` | `BUILD` (the release name, e.g. `kto-v27`) and `bust(url)` → `url?v=BUILD`: every loaded file carries it (cache busting) |
+| `tools/set-version.mjs` | Bumps `BUILD` and rewrites every `kto-vNN` in `index.html`, `css/style.css`, `manifest.webmanifest`, `sw.js`. Run before every deploy |
 
 ## Conventions & rules (follow these)
 1. **Keep it build-free.** Don't introduce bundlers, frameworks or npm deps unless the
@@ -115,9 +117,11 @@ of `/mnt/c/Windows/Fonts/Nirmala.ttc` before running `tools/cdp.mjs`.
 6. **Test in a real browser module context.** `node --check` treats `.js` as a script and
    misses module errors (e.g. a duplicate import binding broke the whole page once). Use
    `node --input-type=module --check < file.js` and a headless-Chromium smoke test.
-7. **Any shipped change → bump `VERSION` in `sw.js`** (e.g. `kto-v3` → `kto-v4`), or
-   installed players keep the old cached build. With a new VERSION, open games reload
-   themselves onto the new build on their next visit (see ARCHITECTURE "Instant updates").
+7. **Any shipped change → `node tools/set-version.mjs`** (new build, e.g. `kto-v27` → `kto-v28`;
+   `tools/deploy.sh` refuses a build that is already live). It updates `js/version.js`, the SW cache
+   name and every `?v=` file URL, so nothing old comes from any cache, and open games reload
+   themselves onto the new build on their next visit (ARCHITECTURE "PWA"). A new file URL in HTML/CSS
+   needs `?v=kto-vNN`; one loaded from JS goes through `bust()`.
 8. Keep README's rule/point tables in sync with the code when balance changes
    (README is what players/maintainers read; it currently matches the code).
 9. Style: 2-space indent, single quotes, semicolons, small focused functions, short
@@ -173,13 +177,13 @@ project, update the docs **in the same change**:
   keep the server name, account and SSH details out of it (they are in Claude's memory file
   `hosting-own-subdomain.md` and in `git config deploy.host`, the local SSH alias). The account
   holds the user's other sites too: touch nothing outside the game's folder.
-  **"Go live" = `tools/deploy.sh`** (tar over SSH of the tracked runtime files only: `index.html`,
+  **"Go live" = `node tools/set-version.mjs`, commit, `tools/deploy.sh`** (tar over SSH of the tracked runtime files only: `index.html`,
   `css/`, `js/`, `assets/`, `icons/`, `sw.js`, manifest; no rsync on the server), then check the
   site, then commit and push `main` so GitHub matches what is live. A push alone deploys nothing.
   The folder's `.htaccess` on the server (not in the repo; the top block is cPanel's) has the
   game's rules: HTTP → HTTPS, `Cache-Control: no-cache` for html/js/css/webmanifest, manifest
-  MIME type. Images and sounds are cached 7 days by the host, so a changed image or sound needs a
-  new file name (or players wait a week).
+  MIME type. Images and sounds are cached 7 days by the host; the `?v=<build>` on every URL (2026-12-09)
+  gets around that, so a changed file can keep its name.
   GitHub Pages is gone (site deleted, workflow disabled, `.github/workflows/pages.yml` deleted).
   `CONFIG.share.url` and the `og:*` tags in `index.html` hold the new address.
 - Push as the `mrashidbd` GitHub account (`gh auth switch`); the other local account

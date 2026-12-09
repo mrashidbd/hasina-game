@@ -6,9 +6,9 @@
   <title>No Entry!</title>
   <meta name="description" content="Defend Bangladesh's border! Tap the intruders sneaking in from India before they cross the map.">
   <meta name="theme-color" content="#0b1d16">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest?v=kto-v27">
+  <link rel="icon" href="icons/icon-192.png?v=kto-v27" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=kto-v27">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -24,11 +24,11 @@
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A farmer kicks Hasina back out of Bangladesh">
+  <meta property="og:image:alt" content="A student kicks Hasina back out of Bangladesh">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://game.caughtstudiobangla.com/icons/og-image.jpg">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=kto-v27">
 </head>
 <body>
   <canvas id="game" aria-label="Game map"></canvas>
@@ -57,16 +57,16 @@
     <button id="menuMute" class="icon menuMute" aria-label="Toggle sound">🔊</button>
     <div class="panel">
       <div class="menuTop">
-        <p class="presents"><img src="icons/studio-logo.webp" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
-        <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
+        <p class="presents"><img src="icons/studio-logo.webp?v=kto-v27" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
+        <img class="logoImg" src="icons/logo.webp?v=kto-v27" alt="" width="720" height="620">
         <h1 class="sr" data-i18n="title">No Entry!</h1>
       </div>
       <div class="menuMid">
         <h2 class="ask" data-i18n="menuAsk">How you wanna deal with the Awami goons?!</h2>
         <!-- the two modes side by side: a hero on top, the name and one line of what you do -->
         <div class="modes">
-          <button id="playLassoBtn" class="primary big"><img class="btnIcon" src="assets/heroes/farmer/throw.png" alt=""><span data-i18n="playLasso">CATCH 'EM</span><small data-i18n="playLassoSub">Rope them into jail</small></button>
-          <button id="playBtn" class="second big"><img class="btnIcon kick" src="assets/heroes/studentF/kick.png" alt=""><span data-i18n="play">KICK 'EM</span><small data-i18n="playSub">Kick them back out</small></button>
+          <button id="playLassoBtn" class="primary big"><span class="btnIcon throwAnim" aria-hidden="true"></span><span data-i18n="playLasso">CATCH 'EM</span><small data-i18n="playLassoSub">Rope them into jail</small></button>
+          <button id="playBtn" class="second big"><img class="btnIcon kick" src="assets/heroes/studentF/kick.png?v=kto-v27" alt=""><span data-i18n="play">KICK 'EM</span><small data-i18n="playSub">Kick them back out</small></button>
         </div>
       </div>
       <div class="menuBot">
@@ -86,14 +86,15 @@
       <h2 data-i18n="heroTitle">Choose your champion</h2>
       <div id="heroGrid" class="heroGrid"></div>
       <button id="startBtn" class="primary" data-i18n="start">▶ Start</button>
+      <button id="heroBackBtn" data-i18n="back">‹ Back</button>
     </div>
   </section>
 
   <!-- Instant play / challenge link (?play= / ?c=&k=&m=) -->
   <section id="quick" class="screen hidden">
     <div class="panel">
-      <p class="presents"><img src="icons/studio-logo.webp" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
-      <img class="logoImg" src="icons/logo.webp" alt="" width="720" height="620">
+      <p class="presents"><img src="icons/studio-logo.webp?v=kto-v27" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
+      <img class="logoImg" src="icons/logo.webp?v=kto-v27" alt="" width="720" height="620">
       <h1 class="sr" data-i18n="title"></h1>
       <p id="quickText" class="tag"></p>
       <button id="quickPlay" class="primary" data-i18n="quickPlay">▶ PLAY NOW</button>
@@ -155,6 +156,6 @@
     </div>
   </section>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=kto-v27"></script>
 </body>
 </html>

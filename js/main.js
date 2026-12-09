@@ -6,6 +6,7 @@ import { unlockAudio, isMuted, setMuted, play as playSound, playMusic, stopMusic
 import { t, fmt, getLang } from './i18n.js';
 import { preloadImages, getSprite } from './assets.js';
 import { CONFIG } from './config.js';
+import { BUILD } from './version.js';
 import {
   headline, makeCardBlob, shareResult,
   whatsappUrl, facebookUrl, downloadCard,
@@ -25,6 +26,7 @@ document.fonts?.load('800 16px "NE Display"', 'A').catch(() => {});
 const screens = ['menu', 'heroSelect', 'quick', 'howto', 'pause', 'over'];
 function show(id) {
   for (const s of screens) $(s).classList.toggle('hidden', s !== id);
+  if (id === 'heroSelect' && !history.state?.heroSelect) history.pushState({ heroSelect: true }, ''); // see heroBack()
   const playing = id === null;
   $('hud').classList.toggle('hidden', !playing && id !== 'pause');
   if (id === 'over') stopMusic();
@@ -254,6 +256,15 @@ function toMenu() {
   game.mode = 'menu'; game.reset(); show('menu'); updateBest();
 }
 $('menuBtn').onclick = toMenu;
+// Hero select → start screen: the Back button, Escape, and the phone's back gesture (opening the
+// picker pushes a history entry, so "back" closes it instead of leaving the game).
+function heroBack() {
+  if ($('heroSelect').classList.contains('hidden')) return;
+  if (history.state?.heroSelect) { history.back(); return; } // popstate below shows the menu
+  toMenu();
+}
+$('heroBackBtn').onclick = heroBack;
+window.addEventListener('popstate', () => { if (!$('heroSelect').classList.contains('hidden')) toMenu(); });
 $('quitBtn').onclick = toMenu;
 $('pauseBtn').onclick = () => { game.pause(); show('pause'); };
 $('resumeBtn').onclick = () => { game.resume(); show(null); };
@@ -315,6 +326,7 @@ $('quickMenu').onclick = () => show('menu');
 
 // keyboard (desktop)
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && !$('heroSelect').classList.contains('hidden')) { heroBack(); return; }
   if (e.code === 'KeyP' || e.code === 'Escape') {
     if (game.mode === 'playing') { game.pause(); show('pause'); } else if (game.mode === 'paused') { game.resume(); show(null); }
   }
@@ -402,7 +414,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // updateViaCache 'none': the browser always asks the server for a new sw.js (never the HTTP
   // cache), so a deploy is picked up on the next visit; sw.js then reloads the page itself.
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    navigator.serviceWorker.register(`sw.js?v=${BUILD}`, { updateViaCache: 'none' })
       .then((reg) => reg.update()) // look for a new release on every visit, not just once a day
       .catch(() => {});
   });
