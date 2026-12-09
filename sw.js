@@ -3,7 +3,7 @@
 // before every deploy; tools/deploy.sh refuses otherwise). It lives in this file, not only in the
 // `?v=` main.js registers it with, so the first visit after a deploy (still running the old
 // cached page) already gets a changed sw.js: it installs, drops the old cache and reloads the page.
-const VERSION = 'kto-v27';
+const VERSION = 'kto-v28';
 // Files are precached under the URL the page asks for: index.html, the CSS and the manifest
 // refer to them with `?v=<VERSION>`; the page itself and the JS modules (which import each other
 // without a query) stay plain, except main.js, which index.html loads with `?v=`.

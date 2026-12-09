@@ -220,5 +220,6 @@ export const CONFIG = {
   share: {
     url: 'https://game.caughtstudiobangla.com/', // canonical URL printed on cards / used in share links
     maxChallengeScore: 10000000, // sanity cap for ?c= values from links
+    pages: { classic: 'kick/', lasso: 'catch/' }, // share links open these (their own link preview), they forward to the game
   },
 };

@@ -3,6 +3,25 @@
 Newest first. Every work session adds an entry: date, what changed, why, and anything
 left unfinished. Keep entries short; details belong in commits and ARCHITECTURE.md.
 
+## 2026-12-09 (evening) — Caught Studio Bangla look: red share cards and previews, studio logo everywhere, motion on desktop; build kto-v28
+- **Share cards + link previews in the studio colours** (user request): the text area is studio
+  red fading to near-black instead of green, with the studio logo drawn huge and faint behind it,
+  and the studio logo with PRESENTS at the top (beside the game logo on post cards). The little
+  white studio disc in the corner is gone.
+- **One link preview per mode:** shared results now link to `/kick/` or `/catch/`: tiny pages that
+  carry that mode's preview (`icons/og-kick.jpg`, `icons/og-catch.jpg`, new promo line
+  `cardPromoLasso` "…We keep roping them into jail!") and forward to the game with the challenge.
+  The site itself uses the Kick 'Em preview. `icons/og-image.jpg` removed. Facebook may show an old
+  preview for links shared before (Sharing Debugger → "Scrape again").
+- **Studio logo everywhere:** faint watermark behind every panel (hero select, how-to, pause,
+  game over, challenge screen), a small logo at the top of the game-over panel, and a small logo
+  bottom-left while playing.
+- **Start screen in brand colours:** studio red glow behind the studio logo, near-black below,
+  red/white/gold specks and red/white waves. The game-over screen got the same backdrop, specks and waves.
+- **Desktop motion:** the specks and waves were switched off under `prefers-reduced-motion`, which
+  many desktops report (Windows with animation effects off): they now always play. Tested
+  headless at 1366×768 with reduced motion emulated (`REDUCED=1` in `tools/cdp.mjs`, new).
+
 ## 2026-12-09 (later) — Cache busting, Back on hero select, hero on the jail, moving farmer on the menu; build kto-v27
 - **Cache busting:** new `js/version.js` (`BUILD`, `bust()`). Every file URL carries `?v=<BUILD>`
   (HTML, CSS fonts, manifest icons, and sprites/sounds/card art loaded from JS), the service worker

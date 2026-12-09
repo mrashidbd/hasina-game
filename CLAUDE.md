@@ -61,7 +61,7 @@ of `/mnt/c/Windows/Fonts/Nirmala.ttc` before running `tools/cdp.mjs`.
 ## File map
 | File | Role |
 |---|---|
-| `index.html` | All screens (menu, how-to, pause, game over), HUD (SCORE, TIME in both modes; GOT IN in Kick 'Em; JAILED + combo in Catch 'Em). Static text uses `data-i18n="key"`. The menu (`#menu`, phone-first since 2026-12-07): `.menuTop` (big studio logo + "presents", game logo), `#menuMute` sound button top right, `.menuMid` (question + `.modes`: the two mode cards side by side, hero image + name + one line), `.menuBot` (How to play / Install pills, best line; the placeholder disclaimer was removed 2026-12-09); no boxed panel on screens ≤560 px, flag-coloured backdrop; CSS-only motion (`#motes`, `.waves`, bobbing logo). Styles: the menu block at the end of `css/style.css` |
+| `index.html` | All screens (menu, how-to, pause, game over), HUD (SCORE, TIME in both modes; GOT IN in Kick 'Em; JAILED + combo in Catch 'Em). Static text uses `data-i18n="key"`. The menu (`#menu`, phone-first since 2026-12-07): `.menuTop` (big studio logo + "presents", game logo), `#menuMute` sound button top right, `.menuMid` (question + `.modes`: the two mode cards side by side, hero image + name + one line), `.menuBot` (How to play / Install pills, best line; the placeholder disclaimer was removed 2026-12-09); no boxed panel on screens ≤560 px, Caught Studio Bangla red backdrop (2026-12-09; the studio logo also sits faint behind every panel, on the game-over panel and bottom-left in play); CSS-only motion (`#motes`, `.waves`, bobbing logo). Styles: the menu block at the end of `css/style.css` |
 | `css/style.css` | Styling, responsive, safe-area insets |
 | `js/main.js` | UI glue: screen switching, HUD updates, high score (`localStorage`), game-over/share buttons, `?c=`/`?play=` links (`#quick` screen), keyboard, PWA install, SW registration, renders how-to tables from data |
 | `js/game.js` | `Game` class = engine + Kick 'Em rules (`CONFIG.rush`: 45 s clock, then Hasina at once with the crooks still on the map as her gang): spawning, movement, input, scoring, rendering, main loop |
@@ -84,7 +84,8 @@ of `/mnt/c/Windows/Fonts/Nirmala.ttc` before running `tools/cdp.mjs`.
 | `tools/build-logo.mjs` | Logo + app icons from `art-src/logo/logo_c.jpg` (magenta keyed) → `icons/logo.webp`, `icons/icon-*.png`, `apple-touch-icon.png`: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs` |
 | `tools/gen-sfx.mjs`, `tools/sfx/list.mjs` | Sound generation with ElevenLabs (key in git-ignored `.env`): list → `art-src/sfx/` raw → `assets/sfx/<out>.mp3`. Files in `assets/sfx/react/` form the random crook-reaction pool (`playReact`). Then `node tools/build-assets.mjs` |
 | `tools/deploy.sh` | Uploads the tracked runtime files to the live site (`game.caughtstudiobangla.com`) by tar over SSH; see "Repo / git state" |
-| `tools/og-image.mjs` | Renders `icons/og-image.jpg` (link preview) with `drawCard`: `node tools/cdp.mjs tools/og-image.mjs` |
+| `tools/og-image.mjs` | Renders the link previews `icons/og-kick.jpg` + `icons/og-catch.jpg` with `drawCard`: `node tools/cdp.mjs tools/og-image.mjs` |
+| `kick/index.html`, `catch/index.html` | Share-link landing pages (`CONFIG.share.pages`): that mode's preview tags, then `location.replace('../?c=…')` into the game. Deployed with the rest |
 | `js/perks.js` | `BASE_MODS`: per-run modifiers copied to `game.mods` (the upgrade screen was removed 2026-11-12) |
 | `js/map.js` | Projection, projected map shapes (`BD`, `INDIA_EDGES`, neighbours, islands), labels, geometry helpers. Built from `js/data/map-bd.js` |
 | `js/data/map-bd.js` | **Generated** map data (Natural Earth 10m). Don't edit; run `tools/build-map.mjs` |
@@ -177,7 +178,7 @@ project, update the docs **in the same change**:
   keep the server name, account and SSH details out of it (they are in Claude's memory file
   `hosting-own-subdomain.md` and in `git config deploy.host`, the local SSH alias). The account
   holds the user's other sites too: touch nothing outside the game's folder.
-  **"Go live" = `node tools/set-version.mjs`, commit, `tools/deploy.sh`** (tar over SSH of the tracked runtime files only: `index.html`,
+  **"Go live" = `node tools/set-version.mjs`, commit, `tools/deploy.sh`** (tar over SSH of the tracked runtime files only: `index.html`, `kick/`, `catch/`,
   `css/`, `js/`, `assets/`, `icons/`, `sw.js`, manifest; no rsync on the server), then check the
   site, then commit and push `main` so GitHub matches what is live. A push alone deploys nothing.
   The folder's `.htaccess` on the server (not in the repo; the top block is cPanel's) has the

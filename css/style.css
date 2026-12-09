@@ -2,18 +2,22 @@
    the Bengali range, so it can lead every font stack: Latin text falls through to the next font. */
 @font-face {
   font-family: 'NE Bangla'; font-style: normal; font-weight: 400 800; font-display: swap;
-  src: url(../assets/fonts/baloo-da-2-bengali.woff2?v=kto-v27) format('woff2');
+  src: url(../assets/fonts/baloo-da-2-bengali.woff2?v=kto-v28) format('woff2');
   unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+1CD5-1CD6, U+1CD8, U+1CE1, U+1CEA, U+1CED, U+1CF2, U+1CF5-1CF7, U+200C-200D, U+20B9, U+25CC, U+A8F1;
 }
 /* Display face for titles, buttons and big numbers (same family, Latin part). */
 @font-face {
   font-family: 'NE Display'; font-style: normal; font-weight: 400 800; font-display: swap;
-  src: url(../assets/fonts/baloo-da-2-latin.woff2?v=kto-v27) format('woff2');
+  src: url(../assets/fonts/baloo-da-2-latin.woff2?v=kto-v28) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
   --green: #0f6a45;
+  /* Caught Studio Bangla brand (the studio logo): red, near-black, white */
+  --brand: #d81818;
+  --brand-deep: #6a0a0c;
+  --brand-dark: #1c0405;
   --red: #f42a41;
   --mint: #7cffb2;
   --ink: #f3f6f4;
@@ -179,10 +183,17 @@ body[data-mode="lasso"] .classicOnly, body[data-mode="lasso"] #hud .classicOnly 
 #playLassoBtn, #shareBtn { background: linear-gradient(180deg, #d9a85b, #a8742f); border-color: #e7b86a; box-shadow: 0 6px 20px rgba(201,162,107,.35); }
 
 
-/* ---------- Menu (start screen): flag-coloured backdrop, logo, two mode cards, small footer ---------- */
-#menu { background:
-  radial-gradient(circle at 50% 27%, rgba(244,42,65,.34) 0, rgba(244,42,65,.12) 24%, transparent 44%),
-  linear-gradient(180deg, rgba(9,58,40,.93), rgba(4,16,12,.96)); }
+/* ---------- Menu (start screen): studio-coloured backdrop, logo, two mode cards, small footer ---------- */
+/* The Caught Studio Bangla red glows behind the studio logo and fades to near-black. */
+#menu, #over { background:
+  radial-gradient(circle at 50% 14%, rgba(216,24,24,.62) 0, rgba(216,24,24,.22) 26%, transparent 52%),
+  radial-gradient(ellipse at 50% 110%, rgba(216,24,24,.35) 0, transparent 55%),
+  linear-gradient(180deg, rgba(58,8,10,.95), rgba(16,3,4,.97)); }
+#over { background:
+  radial-gradient(circle at 50% 8%, rgba(216,24,24,.5) 0, rgba(216,24,24,.16) 28%, transparent 55%),
+  linear-gradient(180deg, rgba(58,8,10,.84), rgba(16,3,4,.9)); }
+#over .panel { position: relative; z-index: 1; background: rgba(30,6,7,.9); }
+#over .motes { z-index: 0; } /* on the end screen the specks stay behind the panel (they would cross the buttons) */
 /* sound on/off on the start screen, top right (same state as the HUD button) */
 .menuMute { position: absolute; z-index: 3; top: calc(10px + var(--safe-t)); right: 12px; width: 44px; height: 44px; border-radius: 14px;
   border: 1px solid var(--line); background: rgba(0,0,0,.35); font-size: 20px; padding: 0; }
@@ -197,7 +208,7 @@ body[data-mode="lasso"] .classicOnly, body[data-mode="lasso"] #hud .classicOnly 
 .btnIcon.kick { animation: iconKick 1.1s ease-in-out infinite alternate; }
 /* Catch 'Em card: the farmer plays his real 4-frame rope-throw strip (a span with the strip as a
    CSS sprite), plus the sway, so it moves as much as the kicking student next to it. */
-.btnIcon.throwAnim { display: block; background: url(../assets/heroes/farmer/throw-strip.webp?v=kto-v27) 0 0 / 400% 100% no-repeat;
+.btnIcon.throwAnim { display: block; background: url(../assets/heroes/farmer/throw-strip.webp?v=kto-v28) 0 0 / 400% 100% no-repeat;
   animation: throwFrames 1s steps(4) infinite, iconSway 1.6s ease-in-out infinite alternate; }
 @keyframes throwFrames { from { background-position-x: 0%; } to { background-position-x: 133.333%; } }
 @keyframes iconSway { from { transform: rotate(-9deg) translateY(1px); } to { transform: rotate(8deg) translateY(-3px); } }
@@ -219,7 +230,7 @@ body[data-mode="lasso"] .classicOnly, body[data-mode="lasso"] #hud .classicOnly 
 }
 #menu .logoImg { animation: bob 3.2s ease-in-out infinite alternate; }
 @keyframes bob { from { transform: translateY(-4px) rotate(-1.2deg); } to { transform: translateY(5px) rotate(1.2deg); } }
-#menu .panel { position: relative; z-index: 1; background: rgba(6, 18, 14, .5); } /* see-through: the specks and waves show behind it */
+#menu .panel { position: relative; z-index: 1; background: rgba(28, 4, 5, .5); } /* see-through: the specks and waves show behind it */
 .motes { z-index: 2; } /* the specks drift over the panel too */
 .motes, .waves { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .motes i { position: absolute; bottom: -20px; border-radius: 50%; opacity: 0; animation: mote linear infinite; }
@@ -232,11 +243,13 @@ body[data-mode="lasso"] .classicOnly, body[data-mode="lasso"] #hud .classicOnly 
 }
 .waves { top: auto; height: 150px; width: 200%; }
 .waves path { animation: wave 9s linear infinite; }
-.waves .w1 { fill: rgba(25,165,106,.28); }
-.waves .w2 { fill: rgba(244,42,65,.22); animation-duration: 6s; animation-direction: reverse; }
+.waves .w1 { fill: rgba(216,24,24,.34); }
+.waves .w2 { fill: rgba(255,255,255,.10); animation-duration: 6s; animation-direction: reverse; }
 @keyframes wave { to { transform: translateX(-600px); } }
 @media (max-height: 640px) { .btnIcon { width: 76px; height: 76px; } .panel button.big { padding: 6px 6px 10px; } #menu .logoImg { width: min(170px, 46%); } }
-@media (prefers-reduced-motion: reduce) { .btnIcon, .panel button.big::after, #menu .logoImg, .motes i, .waves path { animation: none; } }
+/* Reduced motion (e.g. Windows with "Animation effects" off, common on desktops) only calms the
+   bouncier bits; the slow specks and waves keep playing (user request 2026-12-09). */
+@media (prefers-reduced-motion: reduce) { .panel button.big::after, #menu .logoImg { animation: none; } }
 @media (max-width: 400px) { #hud { gap: 8px; } #hud .stat b { font-size: 19px; } #hud .icon { width: 38px; height: 38px; } }
 /* Phones: no room for the combo in the HUD row, so it sits right under it, on the right. */
 @media (max-width: 480px) { #hud { position: fixed; } #hud .mid { position: absolute; right: 12px; top: 100%; margin-top: -4px; align-items: flex-end; white-space: nowrap; } }
@@ -247,3 +260,17 @@ h1, h2, h3, .panel button, .bigscore, .headline, #hud .stat b, #combo, .presents
 }
 h2, .panel button.big { letter-spacing: .01em; }
 #hud .stat b { font-weight: 800; }
+
+/* ---------- Caught Studio Bangla everywhere ---------- */
+/* A big, faint studio logo behind every panel's content (the share cards carry the same mark). */
+.panel { position: relative; isolation: isolate; }
+.panel::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: url(../icons/studio-logo.webp?v=kto-v28) 50% 45% / min(88%, 380px) auto no-repeat; opacity: .08; }
+#menu .panel::before { display: none; } /* the start screen shows the real thing, big */
+/* the small studio mark at the top of the game-over panel */
+.studioMini { display: block; width: 74px; height: auto; margin: -8px auto -4px;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+/* in play: the studio logo in the bottom-left corner */
+.playBadge { position: fixed; z-index: 5; left: 10px; bottom: calc(10px + var(--safe-b)); width: 56px; height: auto; pointer-events: none;
+  opacity: .9; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 3px 6px rgba(0,0,0,.45)); }
+@media (min-width: 900px) { .playBadge { width: 72px; left: 16px; bottom: 16px; } }

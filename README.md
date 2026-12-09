@@ -217,8 +217,8 @@ easy to pick up.
   it, the game logo, the question, then the two modes **side by side** as cards (a hero picture,
   the mode name and one line: "Rope them into jail" / "Kick them back out"), and a row with
   How to play / Install and the best scores. A 🔊 button top right turns the sound on/off (the
-  same setting as the in-game button). On screens up to 560 px wide it fills the whole screen over a flag-coloured
-  backdrop instead of sitting in a box. The tagline is no longer shown there (only on the
+  same setting as the in-game button). On screens up to 560 px wide it fills the whole screen over a backdrop in the
+  Caught Studio Bangla red (with drifting specks and waves, also on the game-over screen and on desktops) instead of sitting in a box. The tagline is no longer shown there (only on the
   quick-play screen of shared links).
 - The how-to screen has 3 short rule lines per mode (`lRules`, `kRules` in `js/i18n.js`) and the
   roster of characters.
@@ -230,7 +230,11 @@ easy to pick up.
 - Shared links carry the score: `?c=<score>&k=<1 if Hasina was beaten>&m=classic|lasso`.
   A friend who opens one sees "Your friend scored … Can you beat that?" and one PLAY button.
 - `?play=classic` or `?play=lasso` skips the menu and hero select (handy for posts and ads).
-- Link previews use `icons/og-image.jpg` (rebuild: `node tools/cdp.mjs tools/og-image.mjs`).
+- Shared results link to `/kick/` or `/catch/`, which show that mode's link preview
+  (`icons/og-kick.jpg`, `icons/og-catch.jpg`) and forward to the game. Rebuild the previews with
+  `node tools/cdp.mjs tools/og-image.mjs`.
+- Share cards and previews are in the Caught Studio Bangla colours: red text area, the studio logo
+  huge and faint behind it, and the studio logo with "presents" at the top.
 - Logo and app icons: `icons/logo.webp`, `icons/icon-*.png` (rebuild: `URL=about:blank node tools/cdp.mjs tools/build-logo.mjs`).
 
 ## Controls

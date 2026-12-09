@@ -21,7 +21,7 @@ if [ -z "${FORCE:-}" ] && [ "$BUILD" = "$LIVE" ]; then
   echo "build $BUILD is already live: run node tools/set-version.mjs first (or FORCE=1)" >&2
   exit 1
 fi
-git ls-files index.html css js assets icons sw.js manifest.webmanifest \
+git ls-files index.html kick catch css js assets icons sw.js manifest.webmanifest \
   | grep -v '^assets/README' \
   | tar -czf - -T - \
   | ssh -o BatchMode=yes "$HOST" "cd ~/'$DIR' && tar -xzf - && find assets css icons js -type d -exec chmod 755 {} + && find assets css icons js index.html sw.js manifest.webmanifest -type f -exec chmod 644 {} +"

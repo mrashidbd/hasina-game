@@ -1,6 +1,6 @@
 // Minimal headless-Chromium driver for smoke tests and screenshots (no npm).
 // Usage: SHOTS=<dir> [URL=http://127.0.0.1:8765/] [W=1280 H=800] node tools/cdp.mjs <script.mjs>
-// The script exports `default async ({ ev, shot, sleep, click })`:
+// The script exports `default async ({ ev, shot, sleep, click })` (env REDUCED=1 emulates reduced motion):
 //   ev(expr)    evaluate JS in the page (REPL mode: top-level await, re-declarations OK)
 //   shot(name)  save a PNG screenshot to $SHOTS/<name>.png
 // Page exceptions and console errors are printed at the end ("no page errors" if none).
@@ -52,6 +52,8 @@ const click = async (x, y) => {
 await send('Runtime.enable');
 await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+// REDUCED=1: the page sees prefers-reduced-motion: reduce (e.g. Windows with animation effects off)
+if (process.env.REDUCED) await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
 await send('Page.navigate', { url: process.env.URL || 'http://127.0.0.1:8765/' });
 await sleep(1500);
 try {

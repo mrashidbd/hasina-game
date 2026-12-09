@@ -36,7 +36,8 @@ export function shareText(s) {
 
 /** A link that challenges a friend to beat this run. */
 export function challengeUrl(s) {
-  return `${CONFIG.share.url}?c=${s.score}&k=${s.mains || 0}&m=${s.mode}`;
+  // kick/ or catch/: a tiny page with that mode's link preview that forwards to the game
+  return `${CONFIG.share.url}${CONFIG.share.pages[s.mode] || ''}?c=${s.score}&k=${s.mains || 0}&m=${s.mode}`;
 }
 
 export function whatsappUrl(s) {
@@ -212,21 +213,70 @@ function drawLogo(ctx, cx, top, hgt) {
   unshadow(ctx);
 }
 
-/** The studio logo on a white disc, bottom-left; link previews have room for the "presents" line too. */
-function drawStudio(ctx, w, h, u, portrait) {
-  if (!STUDIO || !STUDIO.complete || !STUDIO.naturalWidth) return;
-  const r = u * 0.062, x = u * 0.05 + r, y = h - u * 0.05 - r;
-  ctx.fillStyle = '#fff';
-  shadow(ctx, r * 0.3);
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+// Caught Studio Bangla brand colours (the studio logo's red, deepened for backgrounds).
+const BRAND = { red: '#d81818', deep: '#6a0a0c', dark: 'rgb(28,4,5)', darkA: 'rgba(28,4,5,A)' };
+const studioReady = () => !!(STUDIO && STUDIO.complete && STUDIO.naturalWidth);
+
+/** The card's text area: studio red glowing at (gx, gy), fading to near-black. */
+function brandFill(ctx, x, y, bw, bh, gx, gy) {
+  const r = Math.hypot(bw, bh) * 0.75;
+  const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+  g.addColorStop(0, '#a3161a');
+  g.addColorStop(0.45, BRAND.deep);
+  g.addColorStop(1, BRAND.dark);
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, bw, bh);
+}
+
+/** The studio logo, very big and faint, centred on (cx, cy): the card's watermark. */
+function drawStudioWatermark(ctx, cx, cy, hgt, alpha = 0.16) {
+  if (!studioReady()) return;
+  const wid = hgt * STUDIO.naturalWidth / STUDIO.naturalHeight;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(STUDIO, cx - wid / 2, cy - hgt / 2, wid, hgt);
+  ctx.restore();
+}
+
+// The logo's letters are black: like on the menu, it gets a thin white rim on dark backgrounds.
+let studioRim = null;
+function studioWithRim() {
+  if (studioRim || !studioReady() || typeof document === 'undefined') return studioRim;
+  const pad = 6, w = STUDIO.naturalWidth, h = STUDIO.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = w + pad * 2; c.height = h + pad * 2;
+  const x = c.getContext('2d');
+  const sil = document.createElement('canvas');
+  sil.width = w; sil.height = h;
+  const sx = sil.getContext('2d');
+  sx.drawImage(STUDIO, 0, 0);
+  sx.globalCompositeOperation = 'source-in';
+  sx.fillStyle = '#fff';
+  sx.fillRect(0, 0, w, h);
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) x.drawImage(sil, pad + Math.cos(a) * 4, pad + Math.sin(a) * 4);
+  x.drawImage(STUDIO, pad, pad);
+  studioRim = c;
+  return c;
+}
+
+/**
+ * "Caught Studio Bangla presents": the studio logo (height `hgt`) centred on cx with its top at
+ * `top`, and PRESENTS under it, as on the start screen. Returns the height used.
+ */
+function drawPresents(ctx, cx, top, hgt) {
+  const img = studioWithRim();
+  if (!img) return 0;
+  const wid = hgt * img.width / img.height;
+  shadow(ctx, hgt * 0.08);
+  ctx.drawImage(img, cx - wid / 2, top, wid, hgt);
   unshadow(ctx);
-  const lw = r * 1.75, lh = lw * STUDIO.naturalHeight / STUDIO.naturalWidth;
-  ctx.drawImage(STUDIO, x - lw / 2, y - lh / 2, lw, lh);
-  if (portrait) return;
-  ctx.font = font(800, u * 0.024);
-  ctx.textAlign = 'left';
+  const size = hgt * 0.16;
+  ctx.font = font(800, size);
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(t('presents').toUpperCase(), x + r + u * 0.015, y + u * 0.007);
+  const label = t('presents').toUpperCase().split('').join(String.fromCharCode(8202)); // hair spaces: letter-spaced
+  ctx.fillText(label, cx, top + hgt + size * 0.95);
+  return hgt + size * 1.2;
 }
 
 function drawTitle(ctx, cx, baseline, size) {
@@ -306,7 +356,7 @@ const artFor = (mode) => {
   return img && img.complete && img.naturalWidth ? img : null;
 };
 /** Resolves once both scenes have loaded (or failed): call before drawing a card off-screen. */
-export const cardArtReady = () => Promise.all(Object.values(ART).map((i) => i.decode().catch(() => {})));
+export const cardArtReady = () => Promise.all([...Object.values(ART), LOGO, STUDIO].filter(Boolean).map((i) => i.decode().catch(() => {})));
 
 /** `img` scaled to cover the box (x, y, bw, bh), anchored at `ay` (0 top … 1 bottom) vertically. */
 function drawCover(ctx, img, x, y, bw, bh, ay = 0.5) {
@@ -358,7 +408,7 @@ function drawModePill(ctx, mode, cx, y, size) {
 export function drawCard(ctx, w, h, data) {
   const u = Math.min(w, h);
   const s = data && data.promo ? null : data;
-  const mode = s?.mode === 'lasso' ? 'lasso' : 'classic';
+  const mode = (s?.mode ?? data?.mode) === 'lasso' ? 'lasso' : 'classic'; // promo cards may name a mode too
   const heroDef = HEROES[s?.hero] || HEROES.farmer;
   const lassoWin = mode === 'lasso' && s?.won;
   const art = artFor(mode);
@@ -366,12 +416,8 @@ export function drawCard(ctx, w, h, data) {
   ctx.save();
   ctx.textBaseline = 'alphabetic';
 
-  // Base: deep green (shows where the scene does not reach, e.g. under a story card's art).
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#0b3d2a');
-  bg.addColorStop(1, '#06231a');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
+  // Base: the studio red fading to near-black (shows wherever the scene does not reach).
+  brandFill(ctx, 0, 0, w, h, w / 2, portrait ? h * 0.8 : h / 2);
 
   const f = {
     head: u * (portrait ? 0.05 : 0.045),
@@ -380,7 +426,7 @@ export function drawCard(ctx, w, h, data) {
     pill: u * (portrait ? 0.034 : 0.03),
   };
   const pad = u * 0.07;
-  const headLine = s ? headline(s) : t('cardPromo');
+  const headLine = s ? headline(s) : t(mode === 'lasso' ? 'cardPromoLasso' : 'cardPromo');
 
   if (portrait) {
     const cx = w / 2;
@@ -397,22 +443,35 @@ export function drawCard(ctx, w, h, data) {
     const artBottom = yHead + u * 0.02;
     if (art) {
       const artH = Math.min(artBottom, w * art.naturalHeight / art.naturalWidth);
+      // below the scene: the studio red, with the studio logo huge and faint behind the text
+      brandFill(ctx, 0, artH - u * 0.2, w, h - artH + u * 0.2, cx, h);
+      drawStudioWatermark(ctx, cx, (artH + h) / 2, Math.min(h - artH, w) * 1.05);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, w, artH); ctx.clip();
       drawCover(ctx, art, 0, 0, w, artH, 0.5);
-      shade(ctx, w, h, (artH - u * 0.22) / h, artH / h, 'rgba(4,20,14,A)');
-      ctx.fillStyle = 'rgb(4,20,14)';
-      ctx.fillRect(0, artH, w, h - artH);
+      ctx.restore();
+      shade(ctx, w, h, (artH - u * 0.24) / h, artH / h, BRAND.darkA.replace('28,4,5', '58,7,9'));
     } else {
+      drawStudioWatermark(ctx, cx, h * 0.7, u * 0.9);
       drawCharacters(ctx, cx, artBottom * 0.55, u, heroDef, lassoWin);
     }
 
     // Top: logo + mode pill. A post card (4:5) has little sky to spare, so they sit small in the
     // top-left corner; a story card (9:16) centres them over a soft top shade.
+    // The studio's "presents" mark: beside the game logo on a post card, above it on a story.
     const compact = h / w < 1.5;
     const logoH = logoReady() ? u * (compact ? 0.15 : 0.2) : 0;
     const logoW = logoH ? logoH * LOGO.naturalWidth / LOGO.naturalHeight : u * 0.3;
     const lx = compact ? u * 0.04 + logoW / 2 : cx;
-    shade(ctx, w, h, compact ? 0.16 : 0.2, 0, 'rgba(4,20,14,A)');
+    shade(ctx, w, h, compact ? 0.16 : 0.27, 0, 'rgba(28,4,5,A)');
     let y = u * 0.03;
+    if (compact) {
+      // beside the game logo (the scenes keep the top-left sky free; the right has Hasina's head)
+      const sh = u * 0.1;
+      drawPresents(ctx, u * 0.04 + logoW + u * 0.03 + (sh * 1.25) / 2, y + u * 0.015, sh);
+    } else {
+      y += drawPresents(ctx, cx, y, u * 0.13) + u * 0.01;
+    }
     if (logoH) drawLogo(ctx, lx, y, logoH); else drawTitle(ctx, lx, y + u * 0.09, u * 0.08);
     y += (logoH || u * 0.11) + u * 0.005;
     drawModePill(ctx, mode, lx, y, compact ? f.pill * 0.85 : f.pill);
@@ -423,22 +482,26 @@ export function drawCard(ctx, w, h, data) {
   } else {
     // left: the scene; a soft edge blends it into the text side
     const artW = w * 0.46;
+    const colW = w - artW - pad * 1.5;
+    const cx = artW + pad * 0.5 + colW / 2;
+    // right: the studio red glowing behind the text, the studio logo huge and faint across it
+    brandFill(ctx, artW - u * 0.2, 0, w - artW + u * 0.2, h, cx, h * 0.45);
+    drawStudioWatermark(ctx, cx + u * 0.04, h * 0.56, h * 1.25);
     if (art) {
       drawCover(ctx, art, 0, 0, artW, h, 0.45);
       const g = ctx.createLinearGradient(artW - u * 0.18, 0, artW, 0);
-      g.addColorStop(0, 'rgba(6,35,26,0)');
-      g.addColorStop(1, 'rgba(6,35,26,1)');
+      g.addColorStop(0, 'rgba(58,7,9,0)');
+      g.addColorStop(1, 'rgba(58,7,9,0.9)');
       ctx.fillStyle = g;
       ctx.fillRect(artW - u * 0.18, 0, u * 0.18, h);
     } else {
       drawCharacters(ctx, w * 0.26, h * 0.55, u, heroDef, lassoWin);
     }
-    const colW = w - artW - pad * 1.5;
-    const cx = artW + pad * 0.5 + colW / 2;
     ctx.font = font(800, f.head);
     const lines = wrapText(ctx, headLine, colW);
-    const logoH = logoReady() ? u * (s ? 0.26 : 0.38) : 0;
-    let y = h * (s ? 0.06 : 0.1);
+    const logoH = logoReady() ? u * (s ? 0.2 : 0.36) : 0;
+    let y = h * (s ? 0.035 : 0.05);
+    y += drawPresents(ctx, cx, y, u * (s ? 0.1 : 0.14)) + u * 0.005;
     if (logoH) drawLogo(ctx, cx, y, logoH); else drawTitle(ctx, cx, y + u * 0.1, u * 0.1);
     y += (logoH || u * 0.13) + u * 0.01;
     if (s) y += drawModePill(ctx, mode, cx, y, f.pill) + u * 0.01;
@@ -447,7 +510,6 @@ export function drawCard(ctx, w, h, data) {
     if (s) drawScoreBlock(ctx, s, cx, y, f);
     drawFooter(ctx, cx, h, u);
   }
-  drawStudio(ctx, w, h, u, portrait);
   ctx.restore();
 }
 

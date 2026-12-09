@@ -1,5 +1,6 @@
 // Names a new build: bumps BUILD in js/version.js (kto-v27 → kto-v28, or the name given) and
-// rewrites every `kto-vNN` build tag in index.html, css/style.css, manifest.webmanifest and sw.js
+// rewrites every `kto-vNN` build tag in index.html, kick/ + catch/index.html, css/style.css,
+// manifest.webmanifest and sw.js
 // (the `?v=` cache-busting queries and the SW fallback) to match. Run it before every deploy:
 //   node tools/set-version.mjs          (next number)
 //   node tools/set-version.mjs kto-v40  (a given name)
@@ -15,7 +16,7 @@ const next = process.argv[2] || `kto-v${Number(cur[2]) + 1}`;
 if (!/^kto-v\d+$/.test(next)) throw new Error(`build name must look like kto-v28, got ${next}`);
 
 fs.writeFileSync(file('js/version.js'), src.replace(cur[0], `BUILD = '${next}'`));
-for (const f of ['index.html', 'css/style.css', 'manifest.webmanifest', 'sw.js']) {
+for (const f of ['index.html', 'kick/index.html', 'catch/index.html', 'css/style.css', 'manifest.webmanifest', 'sw.js']) {
   const s = fs.readFileSync(file(f), 'utf8');
   const n = (s.match(/kto-v\d+/g) || []).length;
   fs.writeFileSync(file(f), s.replace(/kto-v\d+/g, next));

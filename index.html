@@ -6,29 +6,30 @@
   <title>No Entry!</title>
   <meta name="description" content="Defend Bangladesh's border! Tap the intruders sneaking in from India before they cross the map.">
   <meta name="theme-color" content="#0b1d16">
-  <link rel="manifest" href="manifest.webmanifest?v=kto-v27">
-  <link rel="icon" href="icons/icon-192.png?v=kto-v27" type="image/png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=kto-v27">
+  <link rel="manifest" href="manifest.webmanifest?v=kto-v28">
+  <link rel="icon" href="icons/icon-192.png?v=kto-v28" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=kto-v28">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="No Entry!">
-  <!-- Link previews (Facebook / WhatsApp / X). og:image must be an absolute URL.
-       Rebuild the image with: node tools/cdp.mjs tools/og-image.mjs -->
+  <!-- Link previews (Facebook / WhatsApp / X). og:image must be an absolute URL. Shared results
+       link to kick/ or catch/ instead, which carry their mode's preview (see those pages).
+       Rebuild the images with: node tools/cdp.mjs tools/og-image.mjs -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://game.caughtstudiobangla.com/">
   <meta property="og:site_name" content="No Entry!">
   <meta property="og:title" content="No Entry!">
   <meta property="og:description" content="They keep saying they're coming back. Catch 'em or kick 'em: your call. Play free and share your score!">
-  <meta property="og:image" content="https://game.caughtstudiobangla.com/icons/og-image.jpg">
+  <meta property="og:image" content="https://game.caughtstudiobangla.com/icons/og-kick.jpg?v=kto-v28">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A student kicks Hasina back out of Bangladesh">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://game.caughtstudiobangla.com/icons/og-image.jpg">
-  <link rel="stylesheet" href="css/style.css?v=kto-v27">
+  <meta name="twitter:image" content="https://game.caughtstudiobangla.com/icons/og-kick.jpg?v=kto-v28">
+  <link rel="stylesheet" href="css/style.css?v=kto-v28">
 </head>
 <body>
   <canvas id="game" aria-label="Game map"></canvas>
@@ -46,9 +47,12 @@
 
   <div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
 
+  <!-- the studio logo stays on screen while playing (bottom left, never takes taps) -->
+  <img id="playBadge" class="playBadge hidden" src="icons/studio-logo.webp?v=kto-v28" alt="" width="320" height="263">
+
   <!-- Menu -->
   <section id="menu" class="screen">
-    <!-- Menu motion (CSS only): drifting specks (filled in by main.js) and two slow waves in the flag colours -->
+    <!-- Menu motion (CSS only): drifting specks (filled in by main.js) and two slow waves in the studio colours -->
     <div id="motes" class="motes" aria-hidden="true"></div>
     <svg class="waves" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
       <path class="w1" d="M0 60 Q150 10 300 60 T600 60 T900 60 T1200 60 T1500 60 T1800 60 T2100 60 T2400 60 V120 H0 Z"/>
@@ -57,8 +61,8 @@
     <button id="menuMute" class="icon menuMute" aria-label="Toggle sound">🔊</button>
     <div class="panel">
       <div class="menuTop">
-        <p class="presents"><img src="icons/studio-logo.webp?v=kto-v27" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
-        <img class="logoImg" src="icons/logo.webp?v=kto-v27" alt="" width="720" height="620">
+        <p class="presents"><img src="icons/studio-logo.webp?v=kto-v28" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
+        <img class="logoImg" src="icons/logo.webp?v=kto-v28" alt="" width="720" height="620">
         <h1 class="sr" data-i18n="title">No Entry!</h1>
       </div>
       <div class="menuMid">
@@ -66,7 +70,7 @@
         <!-- the two modes side by side: a hero on top, the name and one line of what you do -->
         <div class="modes">
           <button id="playLassoBtn" class="primary big"><span class="btnIcon throwAnim" aria-hidden="true"></span><span data-i18n="playLasso">CATCH 'EM</span><small data-i18n="playLassoSub">Rope them into jail</small></button>
-          <button id="playBtn" class="second big"><img class="btnIcon kick" src="assets/heroes/studentF/kick.png?v=kto-v27" alt=""><span data-i18n="play">KICK 'EM</span><small data-i18n="playSub">Kick them back out</small></button>
+          <button id="playBtn" class="second big"><img class="btnIcon kick" src="assets/heroes/studentF/kick.png?v=kto-v28" alt=""><span data-i18n="play">KICK 'EM</span><small data-i18n="playSub">Kick them back out</small></button>
         </div>
       </div>
       <div class="menuBot">
@@ -93,8 +97,8 @@
   <!-- Instant play / challenge link (?play= / ?c=&k=&m=) -->
   <section id="quick" class="screen hidden">
     <div class="panel">
-      <p class="presents"><img src="icons/studio-logo.webp?v=kto-v27" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
-      <img class="logoImg" src="icons/logo.webp?v=kto-v27" alt="" width="720" height="620">
+      <p class="presents"><img src="icons/studio-logo.webp?v=kto-v28" alt="Caught Studio Bangla" width="320" height="263"><span data-i18n="presents">presents</span></p>
+      <img class="logoImg" src="icons/logo.webp?v=kto-v28" alt="" width="720" height="620">
       <h1 class="sr" data-i18n="title"></h1>
       <p id="quickText" class="tag"></p>
       <button id="quickPlay" class="primary" data-i18n="quickPlay">▶ PLAY NOW</button>
@@ -129,7 +133,14 @@
 
   <!-- Game over -->
   <section id="over" class="screen hidden">
+    <!-- the start screen's specks and waves again (behind the panel) -->
+    <div class="motes" aria-hidden="true"></div>
+    <svg class="waves" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path class="w1" d="M0 60 Q150 10 300 60 T600 60 T900 60 T1200 60 T1500 60 T1800 60 T2100 60 T2400 60 V120 H0 Z"/>
+      <path class="w2" d="M0 75 Q150 35 300 75 T600 75 T900 75 T1200 75 T1500 75 T1800 75 T2100 75 T2400 75 V120 H0 Z"/>
+    </svg>
     <div class="panel">
+      <img class="studioMini" src="icons/studio-logo.webp?v=kto-v28" alt="Caught Studio Bangla" width="320" height="263">
       <h2 id="overTitle" class="bad">BORDER BREACHED!</h2>
       <p id="overHeadline" class="headline"></p>
       <p id="overReason" class="tag"></p>
@@ -156,6 +167,6 @@
     </div>
   </section>
 
-  <script type="module" src="js/main.js?v=kto-v27"></script>
+  <script type="module" src="js/main.js?v=kto-v28"></script>
 </body>
 </html>

@@ -29,6 +29,7 @@ function show(id) {
   if (id === 'heroSelect' && !history.state?.heroSelect) history.pushState({ heroSelect: true }, ''); // see heroBack()
   const playing = id === null;
   $('hud').classList.toggle('hidden', !playing && id !== 'pause');
+  $('playBadge').classList.toggle('hidden', !playing && id !== 'pause');
   if (id === 'over') stopMusic();
   else if (id === null) playMusic('game');
   else if (id === 'menu' || id === 'howto' || id === 'heroSelect' || id === 'quick') playMusic('menu');
@@ -343,15 +344,17 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && game.mode === 'playing') { game.pause(); show('pause'); }
 });
 
-// ----- menu motion: specks drifting up behind the panel (look only; CSS animates them)
+// ----- start/end screen motion: specks drifting up (look only; CSS animates them), in the
+// studio's red and white with a little gold
 {
-  const colors = ['#ffe15a', '#7cffb2', '#f42a41', '#ffffff'];
-  $('motes').innerHTML = Array.from({ length: 22 }, (_, i) => {
+  const colors = ['#ff3b3b', '#ffffff', '#ffd34d', '#ff8a8a'];
+  const specks = () => Array.from({ length: 22 }, (_, i) => {
     const size = 4 + Math.random() * 7;
     return `<i style="left:${(Math.random() * 100).toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;`
       + `background:${colors[i % colors.length]};--sway:${(Math.random() * 80 - 40).toFixed(0)}px;`
       + `animation-duration:${(7 + Math.random() * 8).toFixed(1)}s;animation-delay:${(-Math.random() * 15).toFixed(1)}s"></i>`;
   }).join('');
+  for (const el of document.querySelectorAll('.motes')) el.innerHTML = specks();
 }
 
 // ----- language: static text (data-i18n), how-to tables, dynamic lines

@@ -53,6 +53,7 @@ const STRINGS = {
     hlLasso: 'I put {n} crooks behind bars! 🔒',
     shareTail: 'I scored {score} in No Entry! Can you beat me?',
     cardPromo: "They keep saying they're coming back. We keep kicking them out!",
+    cardPromoLasso: "They keep saying they're coming back. We keep roping them into jail!",
     cardStatsRush: '{caught} crooks kicked out · {gotIn} got in',
     cardStatsLasso: '{locked} jailed · level {level}',
     cardCta: 'Your turn! Play free:',

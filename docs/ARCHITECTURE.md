@@ -423,13 +423,18 @@ The only map label is Dhaka (`t('map.dhaka')`); the neighbour and sea labels wer
   and a hint line (`kNextStar` / `kAllStars` / `kLoseGang` / `kLoseSolo`).
 - `drawCard(ctx, w, h, data)` draws the card on any canvas: portrait for the post
   (1080×1350) and story (1080×1920) images, landscape for the 1200×630 link preview;
-  `data` is a run summary or `{ promo: true }`. Since 2026-12-09 each mode has its own painted
+  `data` is a run summary or `{ promo: true, mode }`. Since 2026-12-09 each mode has its own painted
   scene (Google Flow, `art-src/share/` → `assets/share/kick.webp` / `catch.webp`, 1080×1440):
   the hero kicking Hasina away (Kick 'Em) or the farmer with Hasina roped in the jail (Catch 'Em).
-  Portrait: the scene fills the width down to the headline (cover crop) and fades into dark green;
-  logo + mode pill (`drawModePill`) on top (small, top-left on the 4:5 post card; centred on the
-  story card); headline, score, stats, CTA + URL and the studio disc at the bottom. Landscape: the
-  scene on the left 46 %, text on the right. Until a scene has loaded, the old drawn sprites
+  **Brand look (user, 2026-12-09):** the text area is Caught Studio Bangla red (`BRAND`,
+  `brandFill`: a red glow fading to near-black) with the studio logo drawn huge and faint behind
+  it (`drawStudioWatermark`, alpha 0.16), and the studio logo with PRESENTS under it
+  (`drawPresents`; the logo gets a white rim, `studioWithRim`, because its letters are black).
+  Portrait: the scene fills the width down to the headline (cover crop) and fades into the red;
+  logo + mode pill (`drawModePill`) on top (small, top-left on the 4:5 post card with the studio
+  mark beside it; centred on the story card under the studio mark); headline, score, stats, CTA +
+  URL at the bottom. Landscape: the scene on the left 46 %, the red text column on the right
+  (studio mark, game logo, pill, headline, score). Until a scene has loaded, the old drawn sprites
   (`drawCharacters`) stand in; `makeCardBlob` awaits `cardArtReady()` first.
 - **Fonts** (2026-12-09): Baloo Da 2 (SIL OFL, `assets/fonts/`, licence `OFL.txt`), two
   `@font-face` families in `css/style.css`: `NE Bangla` (Bengali range only, so it can lead every
@@ -440,14 +445,19 @@ The only map label is Dhaka (`t('map.dhaka')`); the neighbour and sea labels wer
 - Sharing: `shareResult(s, blob)` → Web Share with the PNG file → text-only share → download
   + clipboard. main.js passes the already-rendered preview blob so the share call stays
   inside the tap's user activation (Safari refuses otherwise). WhatsApp / Facebook buttons
-  open `wa.me` / `facebook.com/sharer` with `challengeUrl(s)`.
+  open `wa.me` / `facebook.com/sharer` with `challengeUrl(s)`, which points at the mode's page
+  `kick/` or `catch/` (`CONFIG.share.pages`): a tiny HTML page with that mode's preview tags that
+  sends the player on to `../?c=…` with `location.replace` (no meta refresh, which crawlers would
+  follow to the root page's preview).
 - **Links:** `?c=<score>&k=<kicks>&m=classic|lasso` (challenge) and `?play=classic|lasso`
   (instant play) show the `#quick` screen (one PLAY button, skips hero select, uses the
   remembered hero). Values are clamped; the query is removed with `history.replaceState`.
   With a challenge, the game-over screen of that mode shows "you beat / try again".
-- **Link preview:** `og:*` / `twitter:*` tags in `index.html` point to the absolute
-  `icons/og-image.jpg`, rendered by `drawCard` via `node tools/cdp.mjs tools/og-image.mjs`
-  (static server on 8765 needed). Re-run it when the art or `cardPromo` text changes, and
+- **Link previews:** one per mode: `icons/og-kick.jpg` (root `index.html` and `kick/`) and
+  `icons/og-catch.jpg` (`catch/`), absolute URLs with `?v=<build>`, rendered by `drawCard`
+  (`{ promo: true, mode }`) via `node tools/cdp.mjs tools/og-image.mjs` (static server on 8765
+  needed). Re-run it when the art or `cardPromo` / `cardPromoLasso` text changes. Facebook keeps a
+  preview per URL for a while: the Sharing Debugger's "Scrape again" refreshes it. Also
   update the absolute URLs (`CONFIG.share.url`, og tags) if the domain changes.
   They point at `https://game.caughtstudiobangla.com/` (since 2026-12-08).
 - **Hosting:** cPanel/LiteSpeed, uploaded by `tools/deploy.sh`. The document root's `.htaccess`
@@ -485,7 +495,13 @@ the disclaimer line removed, `#menuMute` sound button top right sharing `setMute
 `.modes`: two cards side by side, each a hero image (Catch 'Em: the farmer's 4-frame
 `throw-strip.webp` as a CSS sprite, `.btnIcon.throwAnim` + `@keyframes throwFrames`, plus the sway;
 Kick 'Em: the kick still with `iconKick`), the mode name and one line from
-`playLassoSub` / `playSub`), `.menuBot` (`.menuRow` pills How to play / Install, best line). `#menu` has a flag-coloured backdrop (green gradient with a red glow). On screens
+`playLassoSub` / `playSub`), `.menuBot` (`.menuRow` pills How to play / Install, best line). `#menu` (and `#over`) has the studio-coloured backdrop (2026-12-09: Caught Studio Bangla red
+glowing behind the studio logo, fading to near-black; it was flag green), specks in red/white/gold
+and red/white waves. `#over` has the same specks (behind its panel) and waves. The specks and waves
+keep playing under `prefers-reduced-motion` (many desktops report it, e.g. Windows with animation
+effects off, and the user wants the motion there). Studio logo elsewhere: a faint watermark behind
+every panel (`.panel::before`), `.studioMini` at the top of the game-over panel, and `#playBadge`
+in the bottom-left corner while playing (shown with the HUD). On screens
 ≤ 560 px wide there is no boxed panel: the three parts fill the screen over that backdrop. Styles: the menu block at the
 end of `css/style.css`. The `tagline` string is only used on the `#quick` screen now.
 
